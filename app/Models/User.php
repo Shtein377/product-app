@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 
 #[Fillable([
@@ -47,5 +48,12 @@ class User extends Authenticatable
             'notify_max' => 'boolean',
             'vk_id' => 'integer',
         ];
+    }
+
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(Child::class)
+            ->withPivot('role')
+            ->withTimestamps();
     }
 }

@@ -22,7 +22,7 @@ Route::livewire('/forgot-password', 'pages::auth.forgot-password')
     ->middleware('guest')
     ->name('password.request');
 
-    Route::livewire('/reset-password/{token}', 'pages::auth.reset-password')
+Route::livewire('/reset-password/{token}', 'pages::auth.reset-password')
     ->middleware('guest')
     ->name('password.reset');
 
@@ -31,8 +31,16 @@ Route::livewire('/dashboard', 'pages::dashboard')
     ->middleware('auth')
     ->name('dashboard');
 
+Route::livewire('/children', 'pages::children.index')
+    ->middleware('auth')
+    ->name('children.index');
 
-    Route::livewire('/settings', 'pages::settings')
+Route::livewire('/children/create', 'pages::children.create')
+    ->middleware('auth')
+    ->name('children.create');
+
+
+Route::livewire('/settings', 'pages::settings')
     ->middleware('auth')
     ->name('settings');
 

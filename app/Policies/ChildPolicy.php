@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\Child;
+use App\Models\User;
+// use Illuminate\Auth\Access\Response;
+
+class ChildPolicy
+{
+    /**
+     * Determine whether the user can view any models.
+     */
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine whether the user can view the model.
+     */
+    public function view(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+            'parent',
+            'viewer',
+        ]);
+    }
+
+    /**
+     * Determine whether the user can create models.
+     */
+    public function create(User $user): bool
+    {
+        return true;
+    }
+
+    /**
+     * Determine whether the user can update the model.
+     */
+    public function update(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+            'parent',
+        ]);
+    }
+
+    /**
+     * Determine whether the user can delete the model.
+     */
+    public function delete(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+        ]);
+    }
+
+    /**
+     * Determine whether the user can restore the model.
+     */
+    public function restore(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+        ]);
+    }
+
+    /**
+     * Determine whether the user can permanently delete the model.
+     */
+    public function forceDelete(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+        ]);
+    }
+
+    private function hasRole(User $user, Child $child, array $roles): bool
+    {
+        return $child->users()
+            ->whereKey($user->getKey())
+            ->wherePivotIn('role', $roles)
+            ->exists();
+    }
+
+    /**
+     * Может ли пользователь управлять участниками семьи.
+     */
+    public function manageAccess(User $user, Child $child): bool
+    {
+        return $this->hasRole($user, $child, [
+            'owner',
+        ]);
+    }
+}

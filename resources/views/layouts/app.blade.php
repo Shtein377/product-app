@@ -45,6 +45,15 @@
                 Главная
             </flux:sidebar.item>
 
+
+            <flux:sidebar.item
+                icon="users"
+                href="{{ route('children.index') }}"
+                :current="request()->routeIs('children.*')">
+                Мои дети
+            </flux:sidebar.item>
+
+            
             <flux:sidebar.item
                 href="{{ route('settings') }}"
                 icon="cog-6-tooth">
