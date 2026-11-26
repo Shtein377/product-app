@@ -39,6 +39,14 @@ Route::livewire('/children/create', 'pages::children.create')
     ->middleware('auth')
     ->name('children.create');
 
+Route::livewire('/children/{child}', 'pages::children.show')
+    ->middleware('auth')
+    ->name('children.show');
+
+Route::livewire('/children/{child}/edit', 'pages::children.edit')
+    ->middleware('auth')
+    ->name('children.edit');
+
 
 Route::livewire('/settings', 'pages::settings')
     ->middleware('auth')

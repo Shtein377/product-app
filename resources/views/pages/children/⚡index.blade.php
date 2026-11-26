@@ -61,23 +61,30 @@ new class extends Component
 
         @foreach ($this->children as $child)
 
-        <div class="rounded-xl border p-5 space-y-3">
+       
 
-            <flux:heading size="lg">
-                {{ $child->name }}
-            </flux:heading>
+            <a
+                href="{{ route('children.show', $child) }}"
+                wire:navigate
+                class="block rounded-xl border p-5 space-y-3 transition
+           hover:border-zinc-400 hover:shadow-md
+           focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-400">
+                <flux:heading size="lg">
+                    {{ $child->name }}
+                </flux:heading>
 
-            <flux:text>
-                Дата рождения:
-                {{ $child->birth_date->format('d.m.Y') }}
-            </flux:text>
+                <flux:text>
+                    Дата рождения:
+                    {{ $child->birth_date->format('d.m.Y') }}
+                </flux:text>
 
-            <flux:text>
-                Ваша роль:
-                {{ $child->pivot->role }}
-            </flux:text>
+                <flux:text>
+                    Ваша роль:
+                    {{ $child->pivot->role }}
+                </flux:text>
+            </a>
 
-        </div>
+       
 
         @endforeach
 
