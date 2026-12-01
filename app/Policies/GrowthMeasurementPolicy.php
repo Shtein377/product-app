@@ -37,6 +37,6 @@ class GrowthMeasurementPolicy
      */
     public function delete(User $user, GrowthMeasurement $growthMeasurement): bool
     {
-        return $user->can('delete', $growthMeasurement->child);
+        return $user->can('update', $growthMeasurement->child);
     }
 }

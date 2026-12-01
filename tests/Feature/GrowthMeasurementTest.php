@@ -62,6 +62,40 @@ class GrowthMeasurementTest extends TestCase
         ]);
     }
 
+    public function test_soft_deleting_growth_measurement_preserves_record(): void
+    {
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+
+        $measurement->delete();
+
+        // Запись должна остаться в базе.
+        $this->assertSoftDeleted('growth_measurements', [
+            'id' => $measurement->id,
+        ]);
+
+        // Обычный запрос не должен возвращать удалённое измерение.
+        $this->assertDatabaseMissing('growth_measurements', [
+            'id' => $measurement->id,
+            'deleted_at' => null,
+        ]);
+
+        // Через withTrashed() запись должна оставаться доступной.
+        $this->assertTrue(
+            GrowthMeasurement::withTrashed()
+                ->whereKey($measurement->id)
+                ->exists()
+        );
+    }
     public function test_growth_measurement_saves_author_id(): void
     {
         $user = User::factory()->create();
@@ -136,15 +170,19 @@ class GrowthMeasurementTest extends TestCase
         $this->assertTrue($owner->can('update', $measurement));
         $this->assertTrue($owner->can('delete', $measurement));
 
-        // Родитель может просматривать и редактировать.
+        // Родитель может просматривать, редактировать и удалять измерения.
         $this->assertTrue($parent->can('view', $measurement));
         $this->assertTrue($parent->can('update', $measurement));
-        $this->assertFalse($parent->can('delete', $measurement));
+        $this->assertTrue($parent->can('delete', $measurement));
 
         // Наблюдатель может только просматривать.
         $this->assertTrue($viewer->can('view', $measurement));
         $this->assertFalse($viewer->can('update', $measurement));
         $this->assertFalse($viewer->can('delete', $measurement));
+
+        // Родитель и наблюдатель не могут удалить профиль ребёнка.
+        $this->assertFalse($parent->can('delete', $child));
+        $this->assertFalse($viewer->can('delete', $child));
 
         // Добавлять измерения могут владелец и родитель.
         $this->assertTrue($owner->can('create', [GrowthMeasurement::class, $child]));
