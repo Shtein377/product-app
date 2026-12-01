@@ -112,7 +112,7 @@ class GrowthMeasurementTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::test('pages::children.show', [
+        Livewire::test('pages::children.growth', [
             'child' => $child,
         ])
             ->set('measuredAt', now()->toDateString())
@@ -188,5 +188,212 @@ class GrowthMeasurementTest extends TestCase
         $this->assertTrue($owner->can('create', [GrowthMeasurement::class, $child]));
         $this->assertTrue($parent->can('create', [GrowthMeasurement::class, $child]));
         $this->assertFalse($viewer->can('create', [GrowthMeasurement::class, $child]));
+    }
+
+
+    public function test_owner_can_edit_growth_measurement(): void
+    {
+        $user = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+            'notes' => 'Первоначальное измерение',
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->call('openEditMeasurement', $measurement->id)
+            ->assertSet('showEditModal', true)
+            ->assertSet('editingMeasurementId', $measurement->id)
+            ->set('editMeasuredAt', '2026-11-30')
+            ->set('editHeightCm', '110.5')
+            ->set('editWeightKg', '19.50')
+            ->set('editMeasurementNotes', 'Измерение обновлено')
+            ->call('updateMeasurement')
+            ->assertHasNoErrors()
+            ->assertSet('showEditModal', false);
+
+        $updatedMeasurement = GrowthMeasurement::findOrFail($measurement->id);
+
+        $this->assertSame(
+            '2026-11-30',
+            substr((string) $updatedMeasurement->getRawOriginal('measured_at'), 0, 10)
+        );
+
+        $this->assertEquals(110.5, $updatedMeasurement->height_cm);
+
+        $this->assertEquals(19.50, $updatedMeasurement->weight_kg);
+
+        $this->assertSame(
+            'Измерение обновлено',
+            $updatedMeasurement->notes
+        );
+    }
+
+    public function test_viewer_cannot_edit_growth_measurement(): void
+    {
+        $viewer = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($viewer->id, [
+            'role' => 'viewer',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+
+        $this->actingAs($viewer);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->call('openEditMeasurement', $measurement->id)
+            ->assertForbidden();
+    }
+
+    public function test_user_cannot_edit_another_child_measurement(): void
+    {
+        $user = User::factory()->create();
+
+        // Первый ребёнок — пользователь является владельцем.
+        $ownChild = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $ownChild->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        // Второй ребёнок — пользователь не имеет к нему доступа.
+        $otherChild = Child::create([
+            'name' => 'Михаил',
+            'birth_date' => '2020-08-15',
+            'gender' => 'male',
+        ]);
+
+        $foreignMeasurement = $otherChild->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $ownChild,
+        ])
+            ->call('openEditMeasurement', $foreignMeasurement->id)
+            ->assertStatus(404);
+
+        // Чужое измерение не должно измениться.
+        $this->assertDatabaseHas('growth_measurements', [
+            'id' => $foreignMeasurement->id,
+            'child_id' => $otherChild->id,
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+    }
+
+    public function test_owner_can_delete_growth_measurement(): void
+    {
+        $user = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->call('confirmDeleteMeasurement', $measurement->id)
+            ->assertSet('showDeleteModal', true)
+            ->assertSet('deletingMeasurementId', $measurement->id)
+            ->call('deleteMeasurement')
+            ->assertSet('showDeleteModal', false)
+            ->assertSet('showSuccessModal', true)
+            ->assertSet('successTitle', 'Измерение удалено!');
+
+        $this->assertSoftDeleted('growth_measurements', [
+            'id' => $measurement->id,
+        ]);
+
+        $this->assertTrue(
+            GrowthMeasurement::withTrashed()
+                ->whereKey($measurement->id)
+                ->exists()
+        );
+    }
+
+    public function test_viewer_cannot_delete_growth_measurement(): void
+    {
+        $viewer = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($viewer->id, [
+            'role' => 'viewer',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+            'weight_kg' => 18.25,
+        ]);
+
+        $this->actingAs($viewer);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->call('confirmDeleteMeasurement', $measurement->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('growth_measurements', [
+            'id' => $measurement->id,
+            'deleted_at' => null,
+        ]);
     }
 }
