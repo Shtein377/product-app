@@ -396,4 +396,45 @@ class GrowthMeasurementTest extends TestCase
             'deleted_at' => null,
         ]);
     }
+
+    public function test_height_chart_data_contains_measurements_in_chronological_order(): void
+    {
+        $user = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        $child->growthMeasurements()->create([
+            'measured_at' => '2026-11-26',
+            'height_cm' => 105.5,
+        ]);
+
+        $child->growthMeasurements()->create([
+            'measured_at' => '2026-10-26',
+            'height_cm' => 103.0,
+        ]);
+
+        // Измерение без роста не должно попасть в график.
+        $child->growthMeasurements()->create([
+            'measured_at' => '2026-12-01',
+            'weight_kg' => 19.5,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->assertSet('heightChartData', [
+                'labels' => ['26.10.2026', '26.11.2026'],
+                'values' => [103.0, 105.5],
+            ]);
+    }
 }

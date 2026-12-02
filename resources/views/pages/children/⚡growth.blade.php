@@ -63,6 +63,46 @@ new class extends Component
             ->get();
     }
 
+    /**
+     * Данные измерений роста для графика.
+     */
+    #[Computed]
+    public function heightChartData(): array
+    {
+        $measurements = $this->child
+            ->growthMeasurements()
+            ->whereNotNull('height_cm')
+            ->orderBy('measured_at')
+            ->orderBy('id')
+            ->get(['measured_at', 'height_cm']);
+
+        return [
+            'labels' => $measurements
+                ->map(fn($measurement) => $measurement->measured_at->format('d.m.Y'))
+                ->values()
+                ->all(),
+
+            'values' => $measurements
+                ->map(fn($measurement) => (float) $measurement->height_cm)
+                ->values()
+                ->all(),
+        ];
+    }
+
+
+    /**
+     * Сбрасывает кэш и передаёт актуальные данные графику.
+     */
+    private function refreshHeightChart(): void
+    {
+        unset($this->measurements, $this->heightChartData);
+
+        $this->dispatch(
+            'height-chart-updated',
+            data: $this->heightChartData,
+        );
+    }
+
     public function saveMeasurement(): void
     {
         $this->authorize('create', [GrowthMeasurement::class, $this->child]);
@@ -124,7 +164,7 @@ new class extends Component
 
         $this->resetValidation();
 
-        unset($this->measurements);
+        $this->refreshHeightChart();
     }
 
 
@@ -218,7 +258,7 @@ new class extends Component
 
         $this->resetValidation();
 
-        unset($this->measurements);
+        $this->refreshHeightChart();
     }
     /**
      * Открывает подтверждение удаления измерения.
@@ -264,7 +304,7 @@ new class extends Component
 
         $this->showSuccessModal = true;
 
-        unset($this->measurements);
+        $this->refreshHeightChart();
     }
 };
 ?>
@@ -358,6 +398,33 @@ new class extends Component
 
     </flux:card>
     @endcan
+
+
+    <flux:card class="space-y-4">
+
+        <flux:heading size="lg">
+            Динамика роста
+        </flux:heading>
+
+
+        <div
+            x-data="heightChart(@js($this->heightChartData))"
+            x-on:height-chart-updated.window="updateChart($event.detail.data)"
+            wire:ignore
+            class="relative h-72 w-full">
+            <canvas x-ref="canvas"></canvas>
+        </div>
+
+        @if (count($this->heightChartData['values']) === 0)
+        <flux:text class="text-zinc-500">
+            Пока недостаточно данных для построения графика роста.
+            Добавьте измерение с указанием роста ребёнка.
+        </flux:text>
+        @endif
+
+
+    </flux:card>
+
 
     <flux:card class="space-y-4">
 

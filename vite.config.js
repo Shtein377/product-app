@@ -16,9 +16,12 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
-    server: {
-        watch: {
-            ignored: ['**/storage/framework/views/**'],
-        },
+   server: {
+    cors: {
+        origin: 'https://product-app',
     },
+    watch: {
+        ignored: ['**/storage/framework/views/**'],
+    },
+},
 });
