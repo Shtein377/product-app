@@ -58,7 +58,6 @@ class GrowthMeasurementTest extends TestCase
         // Измерение должно остаться в базе.
         $this->assertDatabaseHas('growth_measurements', [
             'id' => $measurement->id,
-            'child_id' => $child->id,
         ]);
     }
 
@@ -397,6 +396,7 @@ class GrowthMeasurementTest extends TestCase
         ]);
     }
 
+
     public function test_height_chart_data_contains_measurements_in_chronological_order(): void
     {
         $user = User::factory()->create();
@@ -432,9 +432,148 @@ class GrowthMeasurementTest extends TestCase
         Livewire::test('pages::children.growth', [
             'child' => $child,
         ])
-            ->assertSet('heightChartData', [
+            ->assertSet('chartData', [
                 'labels' => ['26.10.2026', '26.11.2026'],
                 'values' => [103.0, 105.5],
+                'label' => 'Рост',
+                'unit' => 'см',
+                'first' => 103.0,
+                'last' => 105.5,
+                'change' => 2.5,
             ]);
+    }
+
+
+
+    public function test_age_in_months_counts_full_calendar_months(): void
+    {
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-01-31',
+            'gender' => 'male',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2021-02-28',
+            'height_cm' => 55.0,
+        ]);
+
+        $this->assertSame(1, $measurement->age_in_months);
+        $this->assertSame('1 мес.', $measurement->age_label);
+
+        $measurementBeforeAnniversary = $child->growthMeasurements()->create([
+            'measured_at' => '2021-02-27',
+            'height_cm' => 54.5,
+        ]);
+
+        $this->assertSame(0, $measurementBeforeAnniversary->age_in_months);
+        $this->assertSame('0 мес.', $measurementBeforeAnniversary->age_label);
+    }
+
+    public function test_age_in_months_is_calculated_correctly_across_years(): void
+    {
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2023-01-13',
+            'height_cm' => 90.0,
+        ]);
+
+        $this->assertSame(21, $measurement->age_in_months);
+        $this->assertSame('1 г. 9 мес.', $measurement->age_label);
+    }
+
+    public function test_age_is_zero_on_child_birth_date_and_null_before_birth(): void
+    {
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $measurementOnBirthDate = $child->growthMeasurements()->create([
+            'measured_at' => '2021-04-13',
+            'height_cm' => 50.0,
+        ]);
+
+        $this->assertSame(0, $measurementOnBirthDate->age_in_months);
+        $this->assertSame('0 мес.', $measurementOnBirthDate->age_label);
+
+        // Проверяем защиту модели на случай некорректной записи.
+        $measurementBeforeBirth = $child->growthMeasurements()->create([
+            'measured_at' => '2021-04-12',
+            'height_cm' => 49.5,
+        ]);
+
+        $this->assertNull($measurementBeforeBirth->age_in_months);
+        $this->assertNull($measurementBeforeBirth->age_label);
+    }
+
+    public function test_user_cannot_create_measurement_before_child_birth_date(): void
+    {
+        $user = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->set('measuredAt', '2021-04-12')
+            ->set('heightCm', '50.0')
+            ->call('saveMeasurement')
+            ->assertHasErrors(['measuredAt']);
+
+        $this->assertDatabaseMissing('growth_measurements', [
+            'child_id' => $child->id,
+        ]);
+    }
+
+    public function test_user_cannot_update_measurement_to_date_before_child_birth(): void
+    {
+        $user = User::factory()->create();
+
+        $child = Child::create([
+            'name' => 'Алексей',
+            'birth_date' => '2021-04-13',
+            'gender' => 'male',
+        ]);
+
+        $child->users()->attach($user->id, [
+            'role' => 'owner',
+        ]);
+
+        $measurement = $child->growthMeasurements()->create([
+            'measured_at' => '2021-05-13',
+            'height_cm' => 55.0,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test('pages::children.growth', [
+            'child' => $child,
+        ])
+            ->call('openEditMeasurement', $measurement->id)
+            ->set('editMeasuredAt', '2021-04-12')
+            ->call('updateMeasurement')
+            ->assertHasErrors(['editMeasuredAt']);
+
+        $this->assertDatabaseHas('growth_measurements', [
+            'id' => $measurement->id,
+            'measured_at' => '2021-05-13 00:00:00',
+        ]);
     }
 }

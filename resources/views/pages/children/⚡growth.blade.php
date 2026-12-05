@@ -12,6 +12,8 @@ new class extends Component
 
     public string $measuredAt = '';
 
+    public string $selectedMetric = 'height';
+
     public ?string $heightCm = null;
 
     public ?string $weightKg = null;
@@ -64,17 +66,42 @@ new class extends Component
     }
 
     /**
-     * Данные измерений роста для графика.
+     * Данные выбранного показателя для графика.
      */
     #[Computed]
-    public function heightChartData(): array
+    public function chartData(): array
     {
+        $metrics = [
+            'height' => [
+                'column' => 'height_cm',
+                'label' => 'Рост',
+                'unit' => 'см',
+            ],
+            'weight' => [
+                'column' => 'weight_kg',
+                'label' => 'Вес',
+                'unit' => 'кг',
+            ],
+            'head' => [
+                'column' => 'head_circumference_cm',
+                'label' => 'Окружность головы',
+                'unit' => 'см',
+            ],
+        ];
+
+        $metric = $metrics[$this->selectedMetric] ?? $metrics['height'];
+
         $measurements = $this->child
             ->growthMeasurements()
-            ->whereNotNull('height_cm')
+            ->whereNotNull($metric['column'])
             ->orderBy('measured_at')
             ->orderBy('id')
-            ->get(['measured_at', 'height_cm']);
+            ->get(['measured_at', $metric['column']]);
+
+        $values = $measurements
+            ->map(fn($measurement) => (float) $measurement->{$metric['column']})
+            ->values()
+            ->all();
 
         return [
             'labels' => $measurements
@@ -82,10 +109,17 @@ new class extends Component
                 ->values()
                 ->all(),
 
-            'values' => $measurements
-                ->map(fn($measurement) => (float) $measurement->height_cm)
-                ->values()
-                ->all(),
+            'values' => $values,
+
+            'label' => $metric['label'],
+            'unit' => $metric['unit'],
+
+            'first' => $values[0] ?? null,
+            'last' => $values ? $values[array_key_last($values)] : null,
+
+            'change' => count($values) >= 2
+                ? round($values[array_key_last($values)] - $values[0], 2)
+                : null,
         ];
     }
 
@@ -93,13 +127,23 @@ new class extends Component
     /**
      * Сбрасывает кэш и передаёт актуальные данные графику.
      */
-    private function refreshHeightChart(): void
+    private function refreshChart(): void
     {
-        unset($this->measurements, $this->heightChartData);
+        unset($this->measurements, $this->chartData);
 
         $this->dispatch(
-            'height-chart-updated',
-            data: $this->heightChartData,
+            'chart-updated',
+            data: $this->chartData,
+        );
+    }
+
+    public function updatedSelectedMetric(): void
+    {
+        unset($this->chartData);
+
+        $this->dispatch(
+            'chart-updated',
+            data: $this->chartData,
         );
     }
 
@@ -108,7 +152,12 @@ new class extends Component
         $this->authorize('create', [GrowthMeasurement::class, $this->child]);
 
         $validated = $this->validate([
-            'measuredAt' => ['required', 'date', 'before_or_equal:today'],
+            'measuredAt' => [
+                'required',
+                'date',
+                'after_or_equal:' . $this->child->birth_date->toDateString(),
+                'before_or_equal:today',
+            ],
 
             'heightCm' => [
                 'nullable',
@@ -164,7 +213,7 @@ new class extends Component
 
         $this->resetValidation();
 
-        $this->refreshHeightChart();
+        $this->refreshChart();
     }
 
 
@@ -202,7 +251,12 @@ new class extends Component
         $this->authorize('update', $measurement);
 
         $validated = $this->validate([
-            'editMeasuredAt' => ['required', 'date', 'before_or_equal:today'],
+            'editMeasuredAt' => [
+                'required',
+                'date',
+                'after_or_equal:' . $this->child->birth_date->toDateString(),
+                'before_or_equal:today',
+            ],
 
             'editHeightCm' => [
                 'nullable',
@@ -233,10 +287,10 @@ new class extends Component
 
         $measurement->update([
             'measured_at' => $validated['editMeasuredAt'],
-            'height_cm' => $validated['editHeightCm'],
-            'weight_kg' => $validated['editWeightKg'],
-            'head_circumference_cm' => $validated['editHeadCircumferenceCm'],
-            'notes' => $validated['editMeasurementNotes'],
+            'height_cm' => $validated['editHeightCm'] ?: null,
+            'weight_kg' => $validated['editWeightKg'] ?: null,
+            'head_circumference_cm' => $validated['editHeadCircumferenceCm'] ?: null,
+            'notes' => $validated['editMeasurementNotes'] ?: null,
         ]);
 
         $this->showEditModal = false;
@@ -258,7 +312,7 @@ new class extends Component
 
         $this->resetValidation();
 
-        $this->refreshHeightChart();
+        $this->refreshChart();
     }
     /**
      * Открывает подтверждение удаления измерения.
@@ -304,7 +358,7 @@ new class extends Component
 
         $this->showSuccessModal = true;
 
-        $this->refreshHeightChart();
+        $this->refreshChart();
     }
 };
 ?>
@@ -400,28 +454,96 @@ new class extends Component
     @endcan
 
 
-    <flux:card class="space-y-4">
+    <flux:card class="space-y-5">
 
-        <flux:heading size="lg">
-            Динамика роста
-        </flux:heading>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <flux:heading size="lg">
+                Динамика развития
+            </flux:heading>
 
+            <div class="flex flex-wrap gap-2">
+                <flux:button
+                    type="button"
+                    size="sm"
+                    variant="{{ $selectedMetric === 'height' ? 'primary' : 'ghost' }}"
+                    wire:click="$set('selectedMetric', 'height')">
+                    Рост
+                </flux:button>
+
+                <flux:button
+                    type="button"
+                    size="sm"
+                    variant="{{ $selectedMetric === 'weight' ? 'primary' : 'ghost' }}"
+                    wire:click="$set('selectedMetric', 'weight')">
+                    Вес
+                </flux:button>
+
+                <flux:button
+                    type="button"
+                    size="sm"
+                    variant="{{ $selectedMetric === 'head' ? 'primary' : 'ghost' }}"
+                    wire:click="$set('selectedMetric', 'head')">
+                    Голова
+                </flux:button>
+            </div>
+        </div>
 
         <div
-            x-data="heightChart(@js($this->heightChartData))"
-            x-on:height-chart-updated.window="updateChart($event.detail.data)"
+            x-data="growthChart(@js($this->chartData))"
+            x-on:chart-updated.window="updateChart($event.detail.data)"
             wire:ignore
             class="relative h-72 w-full">
             <canvas x-ref="canvas"></canvas>
         </div>
 
-        @if (count($this->heightChartData['values']) === 0)
-        <flux:text class="text-zinc-500">
-            Пока недостаточно данных для построения графика роста.
-            Добавьте измерение с указанием роста ребёнка.
-        </flux:text>
-        @endif
+        @if (count($this->chartData['values']) > 0)
 
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+
+            <div class="rounded-lg border border-zinc-200 p-3">
+                <flux:text class="text-zinc-500">Первое измерение</flux:text>
+                <flux:heading size="lg">
+                    {{ $this->chartData['first'] }} {{ $this->chartData['unit'] }}
+                </flux:heading>
+            </div>
+
+            <div class="rounded-lg border border-zinc-200 p-3">
+                <flux:text class="text-zinc-500">Последнее измерение</flux:text>
+                <flux:heading size="lg">
+                    {{ $this->chartData['last'] }} {{ $this->chartData['unit'] }}
+                </flux:heading>
+            </div>
+
+            <div class="rounded-lg border border-zinc-200 p-3">
+                <flux:text class="text-zinc-500">Изменение</flux:text>
+                <flux:heading size="lg">
+                    @if ($this->chartData['change'] !== null)
+                    {{ $this->chartData['change'] > 0 ? '+' : '' }}{{ $this->chartData['change'] }}
+                    {{ $this->chartData['unit'] }}
+                    @else
+                    —
+                    @endif
+                </flux:heading>
+            </div>
+
+            <div class="rounded-lg border border-zinc-200 p-3">
+                <flux:text class="text-zinc-500">Последнее измерение</flux:text>
+                <flux:heading size="lg">
+                    {{ $this->chartData['labels'][count($this->chartData['labels']) - 1] }}
+                </flux:heading>
+            </div>
+
+        </div>
+
+        @else
+
+        <flux:text class="text-zinc-500">
+            Пока нет данных для построения графика по показателю
+            «{{ mb_strtolower($this->chartData['label']) }}».
+            Добавьте измерение с указанием этого показателя.
+        </flux:text>
+
+        @endif
 
     </flux:card>
 

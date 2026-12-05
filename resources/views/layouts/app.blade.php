@@ -10,10 +10,10 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @livewireStyles
-    @fluxAppearance
+    <!-- @fluxAppearance -->
 </head>
 
-<body class="min-h-dvh bg-zinc-50 dark:bg-zinc-900">
+<body class="min-h-dvh bg-app-bg text-app-text">
 
     @auth
 
@@ -24,7 +24,7 @@
     <flux:sidebar
         sticky
         collapsible="mobile"
-        class="border-r border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
+        class="border-r border-app-border bg-app-surface">
 
         <flux:sidebar.header>
 
@@ -53,7 +53,7 @@
                 Мои дети
             </flux:sidebar.item>
 
-            
+
             <flux:sidebar.item
                 href="{{ route('settings') }}"
                 icon="cog-6-tooth">
@@ -84,8 +84,7 @@
     {{-- ЛИЧНЫЙ КАБИНЕТ: ВЕРХНЯЯ ПАНЕЛЬ --}}
     {{-- ========================================= --}}
 
-    <flux:header class="border-b border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-
+    <flux:header class="border-b border-app-border bg-app-surface">
         {{-- Бургер для мобильных устройств и планшетов --}}
         <flux:sidebar.toggle
             class="lg:hidden"
@@ -158,7 +157,7 @@
     <flux:sidebar
         sticky
         collapsible="mobile"
-        class="border-r border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900 lg:hidden">
+        class="border-r border-app-border bg-app-surface lg:hidden">
 
         <flux:sidebar.header>
 
@@ -216,7 +215,7 @@
     {{-- ПУБЛИЧНАЯ ЧАСТЬ: ВЕРХНЯЯ ПАНЕЛЬ --}}
     {{-- ========================================= --}}
 
-    <flux:header class="border-b border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+    <flux:header class="border-b border-app-border bg-app-surface">
 
         {{-- Бургер для мобильных устройств и планшетов --}}
         <flux:sidebar.toggle

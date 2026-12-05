@@ -3,9 +3,8 @@ import Chart from 'chart.js/auto';
 
 window.Chart = Chart;
 
-
 document.addEventListener('alpine:init', () => {
-    Alpine.data('heightChart', (initialData) => {
+    Alpine.data('growthChart', (initialData) => {
         // Экземпляр Chart.js хранится вне реактивного состояния Alpine.
         let chart = null;
 
@@ -17,7 +16,7 @@ document.addEventListener('alpine:init', () => {
                     data: {
                         labels: initialData.labels,
                         datasets: [{
-                            label: 'Рост (см)',
+                            label: `${initialData.label} (${initialData.unit})`,
                             data: initialData.values,
                             borderWidth: 2,
                             tension: 0.3,
@@ -34,7 +33,7 @@ document.addEventListener('alpine:init', () => {
                             y: {
                                 title: {
                                     display: true,
-                                    text: 'Рост (см)',
+                                    text: `${initialData.label} (${initialData.unit})`,
                                 },
                             },
                         },
@@ -47,6 +46,10 @@ document.addEventListener('alpine:init', () => {
 
                 chart.data.labels = data.labels;
                 chart.data.datasets[0].data = data.values;
+                chart.data.datasets[0].label = `${data.label} (${data.unit})`;
+
+                chart.options.scales.y.title.text =
+                    `${data.label} (${data.unit})`;
 
                 chart.update();
             },
@@ -58,4 +61,3 @@ document.addEventListener('alpine:init', () => {
         };
     });
 });
-

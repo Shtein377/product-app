@@ -21,6 +21,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'notes',
     'avatar_path',
 ])]
+
+/**
+ * @property \Illuminate\Support\Carbon|null $birth_date
+ */
 class Child extends Model
 {
     use SoftDeletes;

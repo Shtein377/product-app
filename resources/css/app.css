@@ -1,12 +1,212 @@
+
 @import 'tailwindcss';
 
 @import '../../vendor/livewire/flux/dist/flux.css';
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+|--------------------------------------------------------------------------
+| 1. Основные цвета приложения
+|--------------------------------------------------------------------------
+*/
+
+:root {
+    /* Поверхности */
+    --app-bg: #F6F7FC;
+    --app-surface: #FFFFFF;
+    --app-surface-muted: #F0F3FA;
+    --app-surface-hover: #F8FAFE;
+
+    /* Текст */
+    --app-text: #26334A;
+    --app-text-muted: #78849A;
+    --app-text-soft: #9AA5B7;
+
+    /* Границы */
+    --app-border: #E5EAF3;
+    --app-border-strong: #D5DDEA;
+
+    /* Основные цвета */
+    --app-brand: #3985F7;
+    --app-growth: #20BFA9;
+    --app-coral: #FF746C;
+    --app-violet: #9270E8;
+    --app-sun: #FFC94F;
+
+    /* Состояния */
+    --app-success: #20A879;
+    --app-warning: #E9A23B;
+    --app-danger: #E45D65;
+    --app-info: #3985F7;
+
+    /* Типографика */
+    --app-font-size-base: 0.9375rem;
+    --app-line-height: 1.6;
+
+    /* Геометрия */
+    --app-radius-sm: 0.625rem;
+    --app-radius-md: 0.875rem;
+    --app-radius-lg: 1.125rem;
+    --app-radius-xl: 1.25rem;
+    --app-radius-full: 9999px;
+
+    /* Тени */
+    --app-shadow-sm: 0 2px 8px rgb(38 51 74 / 4%);
+    --app-shadow-card: 0 4px 20px rgb(38 51 74 / 5%);
+    --app-shadow-hover: 0 8px 28px rgb(38 51 74 / 9%);
+}
+
+/*
+|--------------------------------------------------------------------------
+| 2. Tailwind theme
+|--------------------------------------------------------------------------
+*/
+
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    /* Основной синий */
+    --color-brand-50: #EFF6FF;
+    --color-brand-100: #DBEAFE;
+    --color-brand-200: #BFDBFE;
+    --color-brand-300: #93C5FD;
+    --color-brand-400: #60A5FA;
+    --color-brand-500: #3985F7;
+    --color-brand-600: #2871E6;
+    --color-brand-700: #1D5CC4;
+    --color-brand-800: #1E4B96;
+    --color-brand-900: #1E3A70;
+
+    /* Бирюзовый — рост и развитие */
+    --color-growth-50: #E9FAF7;
+    --color-growth-100: #C9F2EB;
+    --color-growth-200: #9DE6DA;
+    --color-growth-300: #6AD6C5;
+    --color-growth-400: #3BCAB5;
+    --color-growth-500: #20BFA9;
+    --color-growth-600: #169B89;
+    --color-growth-700: #147C70;
+    --color-growth-800: #155F57;
+    --color-growth-900: #154E48;
+
+    /* Коралловый */
+    --color-coral-50: #FFF1F0;
+    --color-coral-100: #FFE0DE;
+    --color-coral-200: #FFC4C0;
+    --color-coral-300: #FFA29C;
+    --color-coral-400: #FF8981;
+    --color-coral-500: #FF746C;
+    --color-coral-600: #EA5D55;
+    --color-coral-700: #C94640;
+    --color-coral-800: #A63B37;
+    --color-coral-900: #873633;
+
+    /* Фиолетовый */
+    --color-violet-50: #F4F0FF;
+    --color-violet-100: #E9E0FF;
+    --color-violet-200: #D4C5FF;
+    --color-violet-300: #BCA3FF;
+    --color-violet-400: #A487F5;
+    --color-violet-500: #9270E8;
+    --color-violet-600: #7956D0;
+    --color-violet-700: #6243AE;
+    --color-violet-800: #503B89;
+    --color-violet-900: #42346E;
+
+    /* Солнечный */
+    --color-sun-50: #FFFAE8;
+    --color-sun-100: #FFF2C2;
+    --color-sun-200: #FFE58A;
+    --color-sun-300: #FFD966;
+    --color-sun-400: #FFC94F;
+    --color-sun-500: #F5B82E;
+    --color-sun-600: #D99A1D;
+    --color-sun-700: #B5781C;
+    --color-sun-800: #925D20;
+    --color-sun-900: #784D20;
+
+    /* Семантические цвета */
+    --color-success: #20A879;
+    --color-warning: #E9A23B;
+    --color-danger: #E45D65;
+    --color-info: #3985F7;
+
+    /* Поверхности приложения */
+    --color-app-bg: var(--app-bg);
+    --color-app-surface: var(--app-surface);
+    --color-app-surface-muted: var(--app-surface-muted);
+    --color-app-surface-hover: var(--app-surface-hover);
+
+    /* Текст приложения */
+    --color-app-text: var(--app-text);
+    --color-app-text-muted: var(--app-text-muted);
+    --color-app-text-soft: var(--app-text-soft);
+
+    /* Границы приложения */
+    --color-app-border: var(--app-border);
+    --color-app-border-strong: var(--app-border-strong);
+
+    /* Акцент Flux UI */
+    --color-accent: var(--color-brand-500);
+    --color-accent-content: var(--color-brand-700);
+    --color-accent-foreground: #FFFFFF;
+
+    /* Скругления */
+    --radius-card: var(--app-radius-xl);
+
+    /* Тени */
+    --shadow-card: var(--app-shadow-card);
+    --shadow-card-hover: var(--app-shadow-hover);
+}
+
+/*
+|--------------------------------------------------------------------------
+| 3. Базовые стили
+|--------------------------------------------------------------------------
+*/
+
+@layer base {
+    body {
+        font-family: var(--font-sans);
+        font-size: var(--app-font-size-base);
+        line-height: var(--app-line-height);
+        color: var(--app-text);
+        background-color: var(--app-bg);
+    }
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Компоненты приложения
+|--------------------------------------------------------------------------
+*/
+
+@layer components {
+    .app-card {
+        background-color: var(--app-surface);
+        border: 1px solid var(--app-border);
+        border-radius: var(--app-radius-xl);
+        box-shadow: var(--app-shadow-card);
+        padding: 1.25rem;
+    }
+
+    .app-card-interactive {
+        transition:
+            border-color 180ms ease,
+            box-shadow 180ms ease,
+            transform 180ms ease;
+    }
+
+    .app-card-interactive:hover {
+        border-color: var(--app-border-strong);
+        box-shadow: var(--app-shadow-hover);
+        transform: translateY(-2px);
+    }
 }

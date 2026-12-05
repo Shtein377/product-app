@@ -1,12 +1,16 @@
+
 <?php
 
-use Livewire\Attributes\Computed;
-use Livewire\Component;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Component;
 
 new class extends Component
 {
+    /**
+     * Список детей текущего пользователя.
+     */
     #[Computed]
     public function children()
     {
@@ -20,12 +24,15 @@ new class extends Component
 };
 ?>
 
-<div class="mx-auto max-w-5xl space-y-6 p-6">
+<div class="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
 
+    {{-- Заголовок страницы --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
         <div class="space-y-2">
-            <flux:heading size="xl">Мои дети</flux:heading>
+            <flux:heading size="xl">
+                Мои дети
+            </flux:heading>
 
             <flux:text>
                 Здесь находятся профили ваших детей,
@@ -36,59 +43,60 @@ new class extends Component
         <flux:button
             href="{{ route('children.create') }}"
             variant="primary"
-            icon="plus">
+            icon="plus"
+        >
             Добавить ребёнка
         </flux:button>
 
     </div>
 
+    {{-- Список детей --}}
     @if ($this->children->isEmpty())
 
-    <div class="rounded-xl border border-dashed p-8 text-center space-y-3">
-        <flux:heading size="lg">
-            Пока здесь никого нет
-        </flux:heading>
+        {{-- Пустое состояние --}}
+        <div class="app-card flex flex-col items-center gap-4 py-12 text-center">
 
-        <flux:text>
-            Создайте первый профиль ребёнка,
-            чтобы начать вести семейную историю.
-        </flux:text>
-    </div>
+            <div class="flex size-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+                <flux:icon.users class="size-8" />
+            </div>
 
-    @else
+            <div class="max-w-md space-y-2">
 
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-
-        @foreach ($this->children as $child)
-
-       
-
-            <a
-                href="{{ route('children.show', $child) }}"
-                wire:navigate
-                class="block rounded-xl border p-5 space-y-3 transition
-           hover:border-zinc-400 hover:shadow-md
-           focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-400">
                 <flux:heading size="lg">
-                    {{ $child->name }}
+                    Пока здесь никого нет
                 </flux:heading>
 
                 <flux:text>
-                    Дата рождения:
-                    {{ $child->birth_date->format('d.m.Y') }}
+                    Создайте первый профиль ребёнка,
+                    чтобы начать вести семейную историю.
                 </flux:text>
 
-                <flux:text>
-                    Ваша роль:
-                    {{ $child->pivot->role }}
-                </flux:text>
-            </a>
+            </div>
 
-       
+            <flux:button
+                href="{{ route('children.create') }}"
+                variant="primary"
+                icon="plus"
+            >
+                Добавить ребёнка
+            </flux:button>
 
-        @endforeach
+        </div>
 
-    </div>
+    @else
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+            @foreach ($this->children as $child)
+
+                <x-child-card
+                    :child="$child"
+                    wire:key="child-{{ $child->id }}"
+                />
+
+            @endforeach
+
+        </div>
 
     @endif
 
