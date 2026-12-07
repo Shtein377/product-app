@@ -50,4 +50,9 @@ class Child extends Model
     {
         return $this->hasMany(GrowthMeasurement::class);
     }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ChildPhoto::class);
+    }
 }

@@ -6,6 +6,7 @@ use Livewire\Component;
 new class extends Component
 {
     public Child $child;
+    public bool $showDeleteModal = false;
 
     public function mount(Child $child): void
     {
@@ -73,11 +74,20 @@ new class extends Component
         <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
 
             {{-- Фотография или временный аватар --}}
-            <div class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-brand-50 text-brand-600 sm:size-32">
+            <div class="size-24 shrink-0 overflow-hidden rounded-3xl bg-brand-50 sm:size-32">
 
-                <span class="text-5xl font-semibold sm:text-6xl">
-                    {{ mb_strtoupper(mb_substr($child->name, 0, 1)) }}
-                </span>
+                @if ($child->avatar_path)
+                <img
+                    src="{{ route('children.avatar', $child) }}"
+                    alt="Фотография {{ $child->name }}"
+                    class="size-full object-cover">
+                @else
+                <div class="flex size-full items-center justify-center text-brand-600">
+                    <span class="text-5xl font-semibold sm:text-6xl">
+                        {{ mb_strtoupper(mb_substr($child->name, 0, 1)) }}
+                    </span>
+                </div>
+                @endif
 
             </div>
 
@@ -123,8 +133,7 @@ new class extends Component
 
                 @can('delete', $child)
                 <flux:button
-                    wire:click="delete"
-                    wire:confirm="Вы действительно хотите удалить профиль ребёнка? Это действие скроет его из списка."
+                    wire:click="$set('showDeleteModal', true)"
                     variant="ghost"
                     icon="trash"
                     class="text-red-600 hover:bg-red-50">
@@ -203,7 +212,10 @@ new class extends Component
 
 
             {{-- Фотоистория --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+            <a
+                href="{{ route('children.photos', $child) }}"
+                wire:navigate
+                class="app-card app-card-interactive group flex min-h-44 flex-col gap-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2">
 
                 <div class="flex items-start justify-between">
 
@@ -225,8 +237,8 @@ new class extends Component
 
                     </div>
 
-                    <span class="rounded-full bg-app-surface-muted px-2.5 py-1 text-xs font-medium text-app-text-muted">
-                        В планах
+                    <span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">
+                        Доступно
                     </span>
 
                 </div>
@@ -239,9 +251,13 @@ new class extends Component
                     <p class="text-sm text-app-text-muted">
                         Фотографии, памятные моменты и история взросления.
                     </p>
+
+                    <p class="pt-2 text-sm font-medium text-violet-700 transition group-hover:translate-x-1">
+                        Открыть раздел →
+                    </p>
                 </div>
 
-            </div>
+            </a>
 
 
             {{-- Здоровье --}}
@@ -550,5 +566,46 @@ new class extends Component
         </flux:button>
 
     </div>
+
+    {{-- Подтверждение удаления профиля --}}
+    <flux:modal wire:model="showDeleteModal" class="md:w-[400px]">
+
+        <div class="space-y-5">
+
+            <div class="space-y-2">
+
+                <flux:heading size="lg">
+                    Удалить профиль ребёнка?
+                </flux:heading>
+
+                <flux:text>
+                    Профиль {{ $child->name }} будет скрыт из списка детей.
+                    Вы уверены, что хотите продолжить?
+                </flux:text>
+
+            </div>
+
+            <div class="flex justify-end gap-2">
+
+                <flux:modal.close>
+                    <flux:button type="button" variant="ghost">
+                        Отмена
+                    </flux:button>
+                </flux:modal.close>
+
+                <flux:button
+                    type="button"
+                    variant="danger"
+                    wire:click="delete"
+                    wire:loading.attr="disabled"
+                    wire:target="delete">
+                    Да, удалить профиль
+                </flux:button>
+
+            </div>
+
+        </div>
+
+    </flux:modal>
 
 </div>

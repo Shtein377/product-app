@@ -1,17 +1,16 @@
-
 @props(['child'])
 
 @php
-    $ageLabel = \App\Support\ChildAge::label($child);
+$ageLabel = \App\Support\ChildAge::label($child);
 
-    $roleLabels = [
-        'owner' => 'Владелец',
-        'parent' => 'Родитель',
-        'viewer' => 'Наблюдатель',
-    ];
+$roleLabels = [
+'owner' => 'Владелец',
+'parent' => 'Родитель',
+'viewer' => 'Наблюдатель',
+];
 
-    $roleLabel = $roleLabels[$child->pivot->role]
-        ?? $child->pivot->role;
+$roleLabel = $roleLabels[$child->pivot->role]
+?? $child->pivot->role;
 @endphp
 
 
@@ -20,18 +19,26 @@
     <a
         href="{{ route('children.show', $child) }}"
         wire:navigate
-        class="app-card app-card-interactive group flex h-full flex-col gap-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-    >
+        class="app-card app-card-interactive group flex h-full flex-col gap-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
 
         {{-- Фотография или аватар ребёнка --}}
         <div class="flex items-start gap-4">
 
-            <div class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-brand-600">
+            <div class="size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
 
-                {{-- Пока используем первую букву имени --}}
-                <span class="text-3xl font-semibold">
-                    {{ mb_strtoupper(mb_substr($child->name, 0, 1)) }}
-                </span>
+                @if ($child->avatar_path)
+                <img
+                    src="{{ route('children.avatar', $child) }}"
+                    alt="Фотография {{ $child->name }}"
+                    class="size-full object-cover"
+                    loading="lazy">
+                @else
+                <div class="flex size-full items-center justify-center text-brand-600">
+                    <span class="text-3xl font-semibold">
+                        {{ mb_strtoupper(mb_substr($child->name, 0, 1)) }}
+                    </span>
+                </div>
+                @endif
 
             </div>
 

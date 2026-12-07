@@ -2,7 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LogoutController;
-
+use App\Http\Controllers\ChildAvatarController;
+use App\Http\Controllers\ChildPhotoController;
 
 // Route::get('/', function () {
 //     return view('welcome');
@@ -51,10 +52,25 @@ Route::livewire('/children/{child}/edit', 'pages::children.edit')
     ->middleware('auth')
     ->name('children.edit');
 
+Route::get('/children/{child}/avatar', [ChildAvatarController::class, 'show'])
+    ->middleware('auth')
+    ->name('children.avatar');
+
 
 Route::livewire('/settings', 'pages::settings')
     ->middleware('auth')
     ->name('settings');
+
+Route::livewire('/children/{child}/photos', 'pages::children.photos')
+    ->middleware('auth')
+    ->name('children.photos');
+
+Route::get(
+    '/children/{child}/photos/{photo}',
+    [ChildPhotoController::class, 'show']
+)
+    ->middleware('auth')
+    ->name('children.photos.image');
 
 // Выход
 Route::post('/logout', [LogoutController::class, 'logout'])

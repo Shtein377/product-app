@@ -4,10 +4,13 @@ use App\Models\Child;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Livewire\Concerns\HandlesChildAvatar;
 use Livewire\Component;
 
 new class extends Component
 {
+    use HandlesChildAvatar;
+
     public string $name = '';
     public string $birth_date = '';
     public string $gender = '';
@@ -22,12 +25,14 @@ new class extends Component
     public ?string $allergies = null;
     public ?string $notes = null;
 
+    public bool $showDeleteAvatarModal = false;
+
     public function save()
     {
         $this->blood_type = $this->blood_type ?: null;
         $this->rh_factor = $this->rh_factor ?: null;
 
-        $validated = $this->validate([
+        $validated = $this->validate(array_merge([
             'name' => ['required', 'string', 'max:100'],
             'birth_date' => ['required', 'date', 'before_or_equal:today'],
             'gender' => ['required', 'in:male,female'],
@@ -41,7 +46,7 @@ new class extends Component
 
             'allergies' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
-        ], [
+        ], $this->avatarRules()), [
             'name.required' => 'Укажите имя ребёнка.',
             'birth_date.required' => 'Укажите дату рождения.',
             'birth_date.before_or_equal' => 'Дата рождения не может быть в будущем.',
@@ -49,18 +54,26 @@ new class extends Component
             'gender.in' => 'Выберите корректное значение.',
         ]);
 
+        // Фотография сохраняется отдельно от полей профиля.
+        unset($validated['avatar']);
+
         $this->authorize('create', Child::class);
 
         /** @var User $user */
         $user = Auth::user();
 
-        DB::transaction(function () use ($validated, $user) {
+        $child = DB::transaction(function () use ($validated, $user) {
             $child = Child::create($validated);
 
             $child->users()->attach($user->id, [
                 'role' => 'owner',
             ]);
+
+            return $child;
         });
+
+        // Сохраняем фотографию после создания профиля.
+        $this->saveChildAvatar($child);
 
         session()->flash('success', 'Профиль ребёнка успешно создан.');
 
@@ -108,7 +121,9 @@ new class extends Component
                 <flux:error name="gender" />
             </flux:field>
         </flux:card>
-
+        <flux:card class="space-y-4">
+            @include('components.child-avatar-upload')
+        </flux:card>
         {{-- Данные при рождении --}}
         <flux:card class="space-y-4">
             <flux:heading size="lg">Данные при рождении</flux:heading>

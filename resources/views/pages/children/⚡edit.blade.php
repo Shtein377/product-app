@@ -1,11 +1,13 @@
-
 <?php
 
 use App\Models\Child;
 use Livewire\Component;
+use App\Livewire\Concerns\HandlesChildAvatar;
 
 new class extends Component
 {
+    use HandlesChildAvatar;
+
     public Child $child;
 
     public string $name = '';
@@ -21,6 +23,7 @@ new class extends Component
 
     public ?string $allergies = null;
     public ?string $notes = null;
+    public bool $showDeleteAvatarModal = false;
 
     public function mount(Child $child): void
     {
@@ -49,7 +52,7 @@ new class extends Component
         $this->blood_type = $this->blood_type ?: null;
         $this->rh_factor = $this->rh_factor ?: null;
 
-        $validated = $this->validate([
+        $validated = $this->validate(array_merge([
             'name' => ['required', 'string', 'max:100'],
             'birth_date' => ['required', 'date', 'before_or_equal:today'],
             'gender' => ['required', 'in:male,female'],
@@ -63,7 +66,7 @@ new class extends Component
 
             'allergies' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
-        ], [
+        ], $this->avatarRules()), [
             'name.required' => 'Укажите имя ребёнка.',
             'birth_date.required' => 'Укажите дату рождения.',
             'birth_date.before_or_equal' => 'Дата рождения не может быть в будущем.',
@@ -71,9 +74,13 @@ new class extends Component
             'gender.in' => 'Выберите корректное значение.',
         ]);
 
+        unset($validated['avatar']);
+
         $this->authorize('update', $this->child);
 
         $this->child->update($validated);
+
+        $this->saveChildAvatar($this->child);
 
         session()->flash('success', 'Профиль ребёнка успешно обновлён.');
 
@@ -122,6 +129,11 @@ new class extends Component
                 </flux:select>
                 <flux:error name="gender" />
             </flux:field>
+        </flux:card>
+
+        {{-- Фотография ребёнка --}}
+        <flux:card class="space-y-4">
+            @include('components.child-avatar-upload')
         </flux:card>
 
         {{-- Данные при рождении --}}
@@ -197,8 +209,7 @@ new class extends Component
 
             <flux:button
                 href="{{ route('children.show', $child) }}"
-                variant="ghost"
-            >
+                variant="ghost">
                 Отмена
             </flux:button>
         </div>
