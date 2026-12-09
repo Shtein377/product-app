@@ -5,12 +5,33 @@ use App\Livewire\Concerns\HandlesChildPhotos;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new class extends Component
 {
     use HandlesChildPhotos;
+    use WithPagination;
 
     public Child $child;
+
+    public ?int $editingPhotoId = null;
+
+    public bool $showEditModal = false;
+
+    public ?int $deletingPhotoId = null;
+
+    public bool $showDeleteModal = false;
+
+    public ?int $viewingPhotoId = null;
+
+    public bool $showPhotoViewer = false;
+
+    public array $editPhotoDetails = [
+        'title' => '',
+        'description' => '',
+        'location' => '',
+        'taken_at' => '',
+    ];
 
     public function mount(Child $child): void
     {
@@ -32,6 +53,95 @@ new class extends Component
     }
 
     /**
+     * Фотографии для постраничного отображения в галерее.
+     */
+    #[Computed]
+    public function paginatedChildPhotos()
+    {
+        return $this->child->photos()
+            ->orderByRaw('COALESCE(taken_at, created_at) DESC')
+            ->orderByDesc('id')
+            ->paginate(12);
+    }
+    /**
+     * Подготавливает данные фотографий для полноэкранного просмотрщика.
+     */
+    #[Computed]
+    public function photoViewerItems(): array
+    {
+        return $this->childPhotos
+            ->map(fn($photo) => [
+                'id' => $photo->id,
+
+                'src' => route('children.photos.image', [
+                    $this->child,
+                    $photo,
+                ]),
+
+                'title' => $photo->title ?? '',
+                'description' => $photo->description ?? '',
+                'location' => $photo->location ?? '',
+
+                'date' => ($photo->taken_at ?? $photo->created_at)
+                    ?->format('d.m.Y') ?? '',
+
+                'alt' => $photo->title ?: 'Фотография ' . $this->child->name,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Открывает фотографию для просмотра.
+     */
+    public function viewPhoto(int $photoId): void
+    {
+        Gate::authorize('view', $this->child);
+
+        $photo = $this->child->photos()->findOrFail($photoId);
+
+        $this->viewingPhotoId = $photo->id;
+        $this->showPhotoViewer = true;
+    }
+
+    public function previousPhoto(): void
+    {
+        $this->navigatePhoto(-1);
+    }
+
+    public function nextPhoto(): void
+    {
+        $this->navigatePhoto(1);
+    }
+
+    private function navigatePhoto(int $direction): void
+    {
+        Gate::authorize('view', $this->child);
+
+        $photos = $this->childPhotos;
+        $ids = $photos->pluck('id')->values();
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $currentIndex = $ids->search($this->viewingPhotoId);
+
+        if ($currentIndex === false) {
+            return;
+        }
+
+        $newIndex = ($currentIndex + $direction + $ids->count()) % $ids->count();
+
+        $this->viewingPhotoId = $ids[$newIndex];
+    }
+
+    public function closePhotoViewer(): void
+    {
+        $this->showPhotoViewer = false;
+        $this->viewingPhotoId = null;
+    }
+    /**
      * Загружает выбранные фотографии.
      */
     public function uploadPhotos(): void
@@ -46,10 +156,140 @@ new class extends Component
 
         $this->saveChildPhotos($this->child);
 
+        $this->resetPage();
+
         session()->flash(
             'success',
             'Фотографии успешно добавлены в фотоисторию.'
         );
+    }
+
+    /**
+     * Открывает форму редактирования фотографии.
+     */
+    public function editPhoto(int $photoId): void
+    {
+        Gate::authorize('update', $this->child);
+
+        $photo = $this->child->photos()->findOrFail($photoId);
+
+        $this->editingPhotoId = $photo->id;
+
+        $this->editPhotoDetails = [
+            'title' => $photo->title ?? '',
+            'description' => $photo->description ?? '',
+            'location' => $photo->location ?? '',
+            'taken_at' => $photo->taken_at?->format('Y-m-d') ?? '',
+        ];
+
+        $this->resetValidation();
+
+        $this->showEditModal = true;
+    }
+
+    /**
+     * Сохраняет изменения фотографии.
+     */
+    public function updatePhoto(): void
+    {
+        Gate::authorize('update', $this->child);
+
+        abort_if(! $this->editingPhotoId, 404);
+
+        $photo = $this->child->photos()->findOrFail($this->editingPhotoId);
+
+        $validated = $this->validate([
+            'editPhotoDetails.title' => ['nullable', 'string', 'max:100'],
+            'editPhotoDetails.description' => ['nullable', 'string', 'max:300'],
+            'editPhotoDetails.location' => ['nullable', 'string', 'max:120'],
+            'editPhotoDetails.taken_at' => ['nullable', 'date'],
+        ], [
+            'editPhotoDetails.title.max' => 'Название не должно превышать 100 символов.',
+            'editPhotoDetails.description.max' => 'Описание не должно превышать 300 символов.',
+            'editPhotoDetails.location.max' => 'Место не должно превышать 120 символов.',
+            'editPhotoDetails.taken_at.date' => 'Укажите корректную дату.',
+        ]);
+
+        $details = $validated['editPhotoDetails'];
+
+        $photo->update([
+            'title' => filled($details['title']) ? trim($details['title']) : null,
+            'description' => filled($details['description']) ? trim($details['description']) : null,
+            'location' => filled($details['location']) ? trim($details['location']) : null,
+            'taken_at' => filled($details['taken_at']) ? $details['taken_at'] : null,
+        ]);
+
+        unset($this->childPhotos);
+
+        $this->resetPage();
+
+        $this->closeEditModal();
+
+        session()->flash('success', 'Информация о фотографии обновлена.');
+    }
+
+    /**
+     * Закрывает форму редактирования.
+     */
+    public function closeEditModal(): void
+    {
+        $this->showEditModal = false;
+        $this->editingPhotoId = null;
+
+        $this->resetValidation();
+
+        $this->editPhotoDetails = [
+            'title' => '',
+            'description' => '',
+            'location' => '',
+            'taken_at' => '',
+        ];
+    }
+
+    /**
+     * Открывает подтверждение удаления фотографии.
+     */
+    public function confirmDeletePhoto(int $photoId): void
+    {
+        Gate::authorize('update', $this->child);
+
+        $photo = $this->child->photos()->findOrFail($photoId);
+
+        $this->deletingPhotoId = $photo->id;
+
+        $this->showDeleteModal = true;
+    }
+
+    /**
+     * Удаляет фотографию из галереи.
+     */
+    public function deletePhoto(): void
+    {
+        Gate::authorize('update', $this->child);
+
+        abort_if(! $this->deletingPhotoId, 404);
+
+        $photo = $this->child->photos()->findOrFail($this->deletingPhotoId);
+
+        $photo->delete();
+
+        unset($this->childPhotos);
+
+        $this->resetPage();
+
+        $this->closeDeleteModal();
+
+        session()->flash('success', 'Фотография удалена из фотоистории.');
+    }
+
+    /**
+     * Закрывает подтверждение удаления.
+     */
+    public function closeDeleteModal(): void
+    {
+        $this->showDeleteModal = false;
+
+        $this->deletingPhotoId = null;
     }
 };
 ?>
@@ -138,32 +378,64 @@ new class extends Component
 
         <form wire:submit="uploadPhotos" class="space-y-4">
 
-            <label
-                for="child-photos"
-                class="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center transition hover:border-violet-400 hover:bg-violet-50">
+            <div
+                x-data="{ uploading: false, progress: 0 }"
+                x-on:livewire-upload-start="uploading = true; progress = 0"
+                x-on:livewire-upload-progress="progress = $event.detail.progress"
+                x-on:livewire-upload-finish="progress = 100; setTimeout(() => uploading = false, 500)"
+                x-on:livewire-upload-error="uploading = false"
+                class="space-y-3">
 
-                <div class="flex size-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-sm">
-                    <flux:icon.cloud-arrow-up class="size-6" />
+                <label
+                    for="child-photos"
+                    :class="{ 'pointer-events-none opacity-60': uploading }"
+                    class="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center transition hover:border-violet-400 hover:bg-violet-50">
+
+                    <div class="flex size-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-sm">
+                        <flux:icon.cloud-arrow-up class="size-6" />
+                    </div>
+
+                    <div class="space-y-1">
+                        <p class="font-medium text-app-text">
+                            Нажмите, чтобы выбрать фотографии
+                        </p>
+
+                        <p class="text-sm text-app-text-muted">
+                            Можно выбрать несколько файлов одновременно
+                        </p>
+                    </div>
+
+                    <input
+                        id="child-photos"
+                        type="file"
+                        wire:model="photos"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp"
+                        class="sr-only">
+
+                </label>
+
+                {{-- Прогресс загрузки --}}
+                <div x-show="uploading" x-cloak class="space-y-2">
+
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-medium text-app-text">
+                            Загружаем фотографии...
+                        </span>
+
+                        <span class="tabular-nums text-app-text-muted" x-text="progress + '%'"></span>
+                    </div>
+
+                    <div class="h-2 overflow-hidden rounded-full bg-violet-100">
+                        <div
+                            class="h-full rounded-full bg-violet-500 transition-all duration-200"
+                            :style="'width: ' + progress + '%'">
+                        </div>
+                    </div>
+
                 </div>
 
-                <div class="space-y-1">
-                    <p class="font-medium text-app-text">
-                        Нажмите, чтобы выбрать фотографии
-                    </p>
-
-                    <p class="text-sm text-app-text-muted">
-                        Можно выбрать несколько файлов одновременно
-                    </p>
-                </div>
-
-                <input
-                    id="child-photos"
-                    type="file"
-                    wire:model="photos"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp"
-                    class="sr-only">
-            </label>
+            </div>
 
             @error('photos')
             <p class="text-sm text-red-600">
@@ -171,7 +443,7 @@ new class extends Component
             </p>
             @enderror
 
-            {{-- Выбранные фотографии --}}
+
             {{-- Выбранные фотографии --}}
             @if (count($photos))
             <div class="space-y-4">
@@ -180,7 +452,7 @@ new class extends Component
                     Выбрано фотографий: {{ count($photos) }}
                 </p>
 
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="grid grid-cols-1 items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
 
                     @foreach ($photos as $index => $photo)
                     <div
@@ -323,7 +595,9 @@ new class extends Component
                 <flux:button
                     type="submit"
                     variant="primary"
-                    icon="arrow-up-tray">
+                    icon="arrow-up-tray"
+                    wire:loading.attr="disabled"
+                    wire:target="uploadPhotos">
 
                     <span wire:loading.remove wire:target="uploadPhotos">
                         Сохранить фотографии
@@ -367,14 +641,19 @@ new class extends Component
 
         @if ($this->childPhotos->isNotEmpty())
 
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
 
-            @foreach ($this->childPhotos as $photo)
+            @foreach ($this->paginatedChildPhotos as $photo)
             <article
                 wire:key="child-photo-{{ $photo->id }}"
-                class="group overflow-hidden rounded-2xl border border-app-border bg-app-surface shadow-card transition hover:-translate-y-1 hover:shadow-card-hover">
+                class="flex h-[440px] flex-col overflow-hidden rounded-2xl border border-app-border bg-app-surface shadow-card transition hover:-translate-y-1 hover:shadow-card-hover">
 
-                <div class="aspect-square overflow-hidden bg-app-surface-muted">
+                {{-- Фотография с возможностью увеличения --}}
+                <button
+                    type="button"
+                    wire:click="viewPhoto({{ $photo->id }})"
+                    aria-label="Открыть фотографию"
+                    class="group relative min-h-0 flex-1 cursor-zoom-in overflow-hidden bg-app-surface-muted">
 
                     <img
                         src="{{ route('children.photos.image', [$child, $photo]) }}"
@@ -382,43 +661,85 @@ new class extends Component
                         loading="lazy"
                         class="size-full object-cover transition duration-300 group-hover:scale-105">
 
-                </div>
+                    <span class="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/20 group-hover:opacity-100">
+                        <span class="flex size-11 items-center justify-center rounded-full bg-black/40 backdrop-blur-sm">
+                            <flux:icon.arrows-pointing-out class="size-5" />
+                        </span>
+                    </span>
 
-                <div class="space-y-2 p-3">
+                </button>
+
+                {{-- Информация о фотографии --}}
+                <div class="shrink-0 space-y-3 p-4">
 
                     @if ($photo->title)
-                    <p class="line-clamp-2 text-sm font-semibold text-app-text">
+                    <p class="line-clamp-2 text-sm font-semibold leading-5 text-app-text">
                         {{ $photo->title }}
                     </p>
                     @endif
 
                     @if ($photo->description)
-                    <p class="line-clamp-3 text-sm text-app-text-muted">
+                    <p class="line-clamp-3 text-sm leading-5 text-app-text-muted">
                         {{ $photo->description }}
                     </p>
                     @endif
 
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-app-text-muted">
+                    {{-- Дата и место --}}
+                    <div class="space-y-2 text-xs text-app-text-muted">
 
-                        <span class="inline-flex items-center gap-1">
-                            <flux:icon.calendar class="size-3.5" />
+                        <span class="flex items-center gap-1.5">
+                            <flux:icon.calendar class="size-3.5 shrink-0" />
                             {{ ($photo->taken_at ?? $photo->created_at)->format('d.m.Y') }}
                         </span>
 
                         @if ($photo->location)
-                        <span class="inline-flex items-center gap-1">
-                            <flux:icon.map-pin class="size-3.5" />
-                            {{ $photo->location }}
+                        <span class="flex items-start gap-1.5">
+                            <flux:icon.map-pin class="mt-0.5 size-3.5 shrink-0" />
+                            <span class="line-clamp-2">
+                                {{ $photo->location }}
+                            </span>
                         </span>
                         @endif
 
                     </div>
 
+                    {{-- Кнопки управления --}}
+                    @can('update', $child)
+                    <div class="flex gap-2 border-t border-app-border pt-2">
+
+                        <flux:button
+                            type="button"
+                            wire:click="editPhoto({{ $photo->id }})"
+                            variant="ghost"
+                            size="sm"
+                            icon="pencil"
+                            class="flex-1">
+                            Редактировать
+                        </flux:button>
+
+                        <flux:button
+                            type="button"
+                            wire:click="confirmDeletePhoto({{ $photo->id }})"
+                            variant="ghost"
+                            size="sm"
+                            icon="trash"
+                            class="flex-1 text-red-600 hover:text-red-700">
+                            Удалить
+                        </flux:button>
+
+                    </div>
+                    @endcan
+
                 </div>
 
             </article>
             @endforeach
-
+            {{-- Пагинация фотографий --}}
+            @if ($this->paginatedChildPhotos->hasPages())
+            <div class="mt-6">
+                {{ $this->paginatedChildPhotos->links() }}
+            </div>
+            @endif
         </div>
 
         @else
@@ -445,5 +766,295 @@ new class extends Component
         @endif
 
     </section>
+    <flux:modal wire:model="showEditModal" class="md:w-[500px]">
+        <form wire:submit="updatePhoto" class="space-y-5">
 
+            <div class="space-y-2">
+                <flux:heading size="lg">
+                    Редактирование фотографии
+                </flux:heading>
+
+                <flux:text>
+                    Измените информацию о фотографии. Само изображение останется без изменений.
+                </flux:text>
+            </div>
+
+            <div class="space-y-1">
+                <flux:label for="edit-photo-title">
+                    Название
+                </flux:label>
+
+                <input
+                    id="edit-photo-title"
+                    type="text"
+                    wire:model="editPhotoDetails.title"
+                    maxlength="100"
+                    placeholder="Например, Первый день в садике"
+                    class="w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-app-text focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+
+                @error('editPhotoDetails.title')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="space-y-1">
+                <flux:label for="edit-photo-description">
+                    Описание
+                </flux:label>
+
+                <textarea
+                    id="edit-photo-description"
+                    wire:model="editPhotoDetails.description"
+                    maxlength="300"
+                    rows="3"
+                    placeholder="Расскажите об этом моменте..."
+                    class="w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-app-text focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"></textarea>
+
+                @error('editPhotoDetails.description')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="space-y-1">
+                <flux:label for="edit-photo-location">
+                    Место
+                </flux:label>
+
+                <input
+                    id="edit-photo-location"
+                    type="text"
+                    wire:model="editPhotoDetails.location"
+                    maxlength="120"
+                    placeholder="Например, Сочи"
+                    class="w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-app-text focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+
+                @error('editPhotoDetails.location')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="space-y-1">
+                <flux:label for="edit-photo-date">
+                    Дата съёмки
+                </flux:label>
+
+                <input
+                    id="edit-photo-date"
+                    type="date"
+                    wire:model="editPhotoDetails.taken_at"
+                    class="w-full rounded-lg border border-app-border bg-app-surface px-3 py-2 text-sm text-app-text focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+
+                @error('editPhotoDetails.taken_at')
+                <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    wire:click="closeEditModal"
+                    wire:loading.attr="disabled"
+                    wire:target="updatePhoto">
+                    Отмена
+                </flux:button>
+
+                <flux:button
+                    type="submit"
+                    variant="primary"
+                    wire:loading.attr="disabled"
+                    wire:target="updatePhoto">
+
+                    <span wire:loading.remove wire:target="updatePhoto">
+                        Сохранить
+                    </span>
+
+                    <span wire:loading wire:target="updatePhoto">
+                        Сохранение...
+                    </span>
+
+                </flux:button>
+            </div>
+
+        </form>
+    </flux:modal>
+
+    {{-- Подтверждение удаления фотографии --}}
+    <flux:modal wire:model="showDeleteModal" class="md:w-[420px]">
+
+        <div class="space-y-5">
+
+            <div class="flex items-start gap-3">
+
+                <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                    <flux:icon.trash class="size-6" />
+                </div>
+
+                <div class="space-y-2">
+                    <flux:heading size="lg">
+                        Удалить фотографию?
+                    </flux:heading>
+
+                    <flux:text>
+                        Фотография исчезнет из фотоистории ребёнка.
+                        Её можно будет восстановить в будущем, если мы добавим такую возможность.
+                    </flux:text>
+                </div>
+
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    wire:click="closeDeleteModal"
+                    wire:loading.attr="disabled"
+                    wire:target="deletePhoto">
+                    Отмена
+                </flux:button>
+
+                <flux:button
+                    type="button"
+                    variant="danger"
+                    wire:click="deletePhoto"
+                    wire:loading.attr="disabled"
+                    wire:target="deletePhoto">
+
+                    <span wire:loading.remove wire:target="deletePhoto">
+                        Удалить фотографию
+                    </span>
+
+                    <span wire:loading wire:target="deletePhoto">
+                        Удаляем...
+                    </span>
+
+                </flux:button>
+
+            </div>
+
+        </div>
+
+    </flux:modal>
+
+    {{-- Просмотр фотографии --}}
+    <flux:modal
+        wire:model="showPhotoViewer"
+        class="!w-[95vw] !max-w-6xl">
+
+        @if ($viewingPhotoId && $photo = $this->childPhotos->firstWhere('id', $viewingPhotoId))
+
+        <div class="w-full min-w-0 space-y-4">
+
+            {{-- Заголовок и счётчик --}}
+            <div class="flex items-center justify-between gap-3 pr-8">
+                <flux:heading size="lg">
+                    Просмотр фотографии
+                </flux:heading>
+
+                <span class="shrink-0 text-sm text-zinc-500">
+                    {{ $this->childPhotos->search(fn ($item) => $item->id === $viewingPhotoId) + 1 }}
+                    из
+                    {{ $this->childPhotos->count() }}
+                </span>
+            </div>
+
+            {{-- Фиксированная область фотографии --}}
+            <div class="relative flex h-[70vh] min-h-[320px] max-h-[720px] items-center justify-center overflow-hidden rounded-xl bg-black">
+
+                <img
+                    wire:key="viewer-photo-{{ $photo->id }}"
+                    src="{{ route('children.photos.image', [$child, $photo]) }}"
+                    alt="{{ $photo->title ?: 'Фотография ' . $child->name }}"
+                    class="h-full w-full object-contain photo-viewer-enter">
+
+                {{-- Предыдущая фотография --}}
+                @if ($this->childPhotos->count() > 1)
+                <button
+                    type="button"
+                    wire:click="previousPhoto"
+                    aria-label="Предыдущая фотография"
+                    class="absolute left-3 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/75">
+                    <flux:icon.chevron-left class="size-6" />
+                </button>
+
+                {{-- Следующая фотография --}}
+                <button
+                    type="button"
+                    wire:click="nextPhoto"
+                    aria-label="Следующая фотография"
+                    class="absolute right-3 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white shadow-lg backdrop-blur-sm transition hover:bg-black/75">
+                    <flux:icon.chevron-right class="size-6" />
+                </button>
+                @endif
+
+                {{-- Информация о фотографии --}}
+                @if ($photo->title || $photo->description || $photo->location || $photo->taken_at)
+                <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-5 pt-16 text-white">
+
+                    @if ($photo->title)
+                    <div class="text-lg font-semibold">
+                        {{ $photo->title }}
+                    </div>
+                    @endif
+
+                    @if ($photo->description)
+                    <div class="mt-1 max-w-2xl text-sm text-white/90">
+                        {{ $photo->description }}
+                    </div>
+                    @endif
+
+                    <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/80">
+
+                        @if ($photo->location)
+                        <span class="inline-flex items-center gap-1.5">
+                            <flux:icon.map-pin class="size-4" />
+                            {{ $photo->location }}
+                        </span>
+                        @endif
+
+                        @if ($photo->taken_at || $photo->created_at)
+                        <span class="inline-flex items-center gap-1.5">
+                            <flux:icon.calendar class="size-4" />
+                            {{ ($photo->taken_at ?? $photo->created_at)->format('d.m.Y') }}
+                        </span>
+                        @endif
+
+                    </div>
+                </div>
+                @endif
+
+            </div>
+
+            {{-- Лента миниатюр --}}
+            @if ($this->childPhotos->count() > 1)
+            <div
+                class="flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                @wheel.prevent="$el.scrollLeft += $event.deltaY">
+
+                @foreach ($this->childPhotos as $thumbnail)
+                <button
+                    type="button"
+                    wire:key="viewer-thumbnail-{{ $thumbnail->id }}"
+                    wire:click="viewPhoto({{ $thumbnail->id }})"
+                    aria-label="Показать фотографию {{ $loop->iteration }}"
+                    @class([ 'relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition' , 'border-violet-500 ring-2 ring-violet-200'=> $thumbnail->id === $viewingPhotoId,
+                    'border-transparent opacity-60 hover:opacity-100' => $thumbnail->id !== $viewingPhotoId,
+                    ])>
+                    <img
+                        src="{{ route('children.photos.image', [$child, $thumbnail]) }}"
+                        alt="{{ $thumbnail->title ?: 'Миниатюра фотографии' }}"
+                        loading="lazy"
+                        class="size-full object-cover">
+                </button>
+                @endforeach
+
+            </div>
+            @endif
+
+        </div>
+
+        @endif
+
+    </flux:modal>
 </div>
