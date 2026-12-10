@@ -344,7 +344,10 @@ new class extends Component
 
 
             {{-- События и наблюдения --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+            <a
+                href="{{ route('children.journal', $child) }}"
+                wire:navigate
+                class="app-card app-card-interactive group flex min-h-44 flex-col gap-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
 
                 <div class="flex items-start justify-between">
 
@@ -366,8 +369,8 @@ new class extends Component
 
                     </div>
 
-                    <span class="rounded-full bg-app-surface-muted px-2.5 py-1 text-xs font-medium text-app-text-muted">
-                        В планах
+                    <span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700">
+                        Доступно
                     </span>
 
                 </div>
@@ -380,9 +383,13 @@ new class extends Component
                     <p class="text-sm text-app-text-muted">
                         Важные даты, заметки, достижения и наблюдения.
                     </p>
+
+                    <p class="pt-2 text-sm font-medium text-brand-700 transition group-hover:translate-x-1">
+                        Открыть раздел →
+                    </p>
                 </div>
 
-            </div>
+            </a>
 
         </div>
 

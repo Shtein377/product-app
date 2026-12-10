@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\ChildJournalEntry;
+
 
 #[Fillable([
     'name',
@@ -49,6 +51,11 @@ class Child extends Model
     public function growthMeasurements(): HasMany
     {
         return $this->hasMany(GrowthMeasurement::class);
+    }
+
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(ChildJournalEntry::class);
     }
 
     public function photos(): HasMany

@@ -48,6 +48,10 @@ Route::livewire('/children/{child}/growth', 'pages::children.growth')
     ->middleware('auth')
     ->name('children.growth');
 
+Route::livewire('/children/{child}/journal', 'pages::children.journal')
+    ->middleware('auth')
+    ->name('children.journal');
+
 Route::livewire('/children/{child}/edit', 'pages::children.edit')
     ->middleware('auth')
     ->name('children.edit');

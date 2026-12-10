@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Models\Child;
+use App\Models\ChildJournalEntry;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -83,6 +84,7 @@ trait HandlesChildPhotos
             ],
         ];
     }
+
     /**
      * Очищает ошибки после выбора новых фотографий.
      */
@@ -90,6 +92,7 @@ trait HandlesChildPhotos
     {
         $this->resetValidation();
     }
+
     /**
      * Удаляет фотографию и её данные из списка выбранных.
      */
@@ -108,10 +111,27 @@ trait HandlesChildPhotos
     }
 
     /**
-     * Сохраняет выбранные фотографии ребёнка.
+     * Сохраняет фотографии ребёнка.
+     *
+     * Если передана запись журнала, фотографии привязываются к ней.
+     * Если запись не передана, фотографии сохраняются в общей галерее.
      */
-    protected function saveChildPhotos(Child $child): void
-    {
+    protected function saveChildPhotos(
+        Child $child,
+        ?ChildJournalEntry $journalEntry = null
+    ): void {
+        if (
+            $journalEntry !== null
+            && (
+                (int) $journalEntry->child_id !== (int) $child->id
+                || $journalEntry->trashed()
+            )
+        ) {
+            throw ValidationException::withMessages([
+                'photos' => 'Нельзя добавить фотографии к этой записи журнала.',
+            ]);
+        }
+
         Validator::make(
             [
                 'photos' => $this->photos,
@@ -138,7 +158,11 @@ trait HandlesChildPhotos
         $savedPaths = [];
 
         try {
-            DB::transaction(function () use ($child, &$savedPaths): void {
+            DB::transaction(function () use (
+                $child,
+                $journalEntry,
+                &$savedPaths
+            ): void {
                 foreach ($this->photos as $index => $photo) {
                     $path = $photo->store(
                         'children/photos/' . $child->id,
@@ -156,19 +180,26 @@ trait HandlesChildPhotos
                     $details = $this->photoDetails[$index] ?? [];
 
                     $child->photos()->create([
+                        'growth_measurement_id' => null,
+                        'journal_entry_id' => $journalEntry?->id,
                         'path' => $path,
+
                         'title' => filled($details['title'] ?? null)
                             ? trim($details['title'])
                             : null,
+
                         'description' => filled($details['description'] ?? null)
                             ? trim($details['description'])
                             : null,
+
                         'location' => filled($details['location'] ?? null)
                             ? trim($details['location'])
                             : null,
+
                         'taken_at' => filled($details['taken_at'] ?? null)
                             ? $details['taken_at']
                             : null,
+
                         'created_by' => Auth::id(),
                     ]);
                 }
