@@ -11,7 +11,6 @@ use Illuminate\Validation\ValidationException;
 #[Fillable([
     'child_id',
     'growth_measurement_id',
-    'journal_entry_id',
     'path',
     'title',
     'description',
@@ -24,38 +23,17 @@ class ChildPhoto extends Model
 {
     use SoftDeletes;
 
-
     protected static function booted(): void
     {
         static::saving(function (ChildPhoto $photo): void {
-            // Одна фотография не может иметь две контекстные привязки.
-            if (
-                $photo->growth_measurement_id !== null
-                && $photo->journal_entry_id !== null
-            ) {
-                throw ValidationException::withMessages([
-                    'journal_entry_id' => 'Фотография может быть привязана только к одному событию или измерению.',
-                ]);
-            }
-
-            // Запись журнала должна принадлежать тому же ребёнку.
-            if ($photo->journal_entry_id !== null) {
-                $entry = ChildJournalEntry::withTrashed()
-                    ->find($photo->journal_entry_id);
-
-                if (! $entry || (int) $entry->child_id !== (int) $photo->child_id) {
-                    throw ValidationException::withMessages([
-                        'journal_entry_id' => 'Запись журнала не принадлежит этому ребёнку.',
-                    ]);
-                }
-            }
-
-            // Измерение роста также должно принадлежать тому же ребёнку.
             if ($photo->growth_measurement_id !== null) {
                 $measurement = GrowthMeasurement::withTrashed()
                     ->find($photo->growth_measurement_id);
 
-                if (! $measurement || (int) $measurement->child_id !== (int) $photo->child_id) {
+                if (
+                    ! $measurement
+                    || (int) $measurement->child_id !== (int) $photo->child_id
+                ) {
                     throw ValidationException::withMessages([
                         'growth_measurement_id' => 'Измерение не принадлежит этому ребёнку.',
                     ]);
@@ -63,6 +41,7 @@ class ChildPhoto extends Model
             }
         });
     }
+
     protected function casts(): array
     {
         return [
@@ -82,11 +61,6 @@ class ChildPhoto extends Model
             ->withTrashed();
     }
 
-    public function journalEntry(): BelongsTo
-    {
-        return $this->belongsTo(ChildJournalEntry::class, 'journal_entry_id')
-            ->withTrashed();
-    }
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

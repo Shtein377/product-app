@@ -5,8 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'child_id',
@@ -31,10 +31,10 @@ class ChildJournalEntry extends Model
     {
         return $this->belongsTo(Child::class);
     }
-
     public function photos(): HasMany
     {
-        return $this->hasMany(ChildPhoto::class, 'journal_entry_id');
+        return $this->hasMany(ChildJournalPhoto::class, 'child_journal_entry_id')
+        ->orderBy('sort_order');
     }
 
     public function user(): BelongsTo

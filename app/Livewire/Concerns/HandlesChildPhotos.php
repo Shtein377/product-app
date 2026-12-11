@@ -3,7 +3,6 @@
 namespace App\Livewire\Concerns;
 
 use App\Models\Child;
-use App\Models\ChildJournalEntry;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -110,28 +109,12 @@ trait HandlesChildPhotos
         $this->resetValidation();
     }
 
-    /**
-     * Сохраняет фотографии ребёнка.
-     *
-     * Если передана запись журнала, фотографии привязываются к ней.
-     * Если запись не передана, фотографии сохраняются в общей галерее.
-     */
-    protected function saveChildPhotos(
-        Child $child,
-        ?ChildJournalEntry $journalEntry = null
-    ): void {
-        if (
-            $journalEntry !== null
-            && (
-                (int) $journalEntry->child_id !== (int) $child->id
-                || $journalEntry->trashed()
-            )
-        ) {
-            throw ValidationException::withMessages([
-                'photos' => 'Нельзя добавить фотографии к этой записи журнала.',
-            ]);
-        }
+/**
+ * Сохраняет фотографии исключительно в фотоисторию ребёнка.
+ */
 
+    protected function saveChildPhotos(Child $child): void
+    {
         Validator::make(
             [
                 'photos' => $this->photos,
@@ -158,11 +141,7 @@ trait HandlesChildPhotos
         $savedPaths = [];
 
         try {
-            DB::transaction(function () use (
-                $child,
-                $journalEntry,
-                &$savedPaths
-            ): void {
+            DB::transaction(function () use ($child, &$savedPaths): void {
                 foreach ($this->photos as $index => $photo) {
                     $path = $photo->store(
                         'children/photos/' . $child->id,
@@ -181,7 +160,6 @@ trait HandlesChildPhotos
 
                     $child->photos()->create([
                         'growth_measurement_id' => null,
-                        'journal_entry_id' => $journalEntry?->id,
                         'path' => $path,
 
                         'title' => filled($details['title'] ?? null)

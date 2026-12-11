@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\ChildAvatarController;
 use App\Http\Controllers\ChildPhotoController;
+use App\Http\Controllers\ChildJournalPhotoController;
 
 // Route::get('/', function () {
 //     return view('welcome');
@@ -75,6 +76,11 @@ Route::get(
 )
     ->middleware('auth')
     ->name('children.photos.image');
+
+Route::get(
+    '/children/{child}/journal/{entry}/photos/{photo}',
+    [ChildJournalPhotoController::class, 'show']
+)->middleware('auth')->name('children.journal.photos.image');
 
 // Выход
 Route::post('/logout', [LogoutController::class, 'logout'])

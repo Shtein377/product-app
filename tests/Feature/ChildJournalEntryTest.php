@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Child;
+use App\Models\ChildJournalPhoto;
 use App\Models\ChildJournalEntry;
-use App\Models\ChildPhoto;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -275,7 +275,7 @@ class ChildJournalEntryTest extends TestCase
 
         Livewire::actingAs($user)
             ->test('pages::children.journal', ['child' => $child])
-            ->set('photos', [
+            ->set('entryPhotos', [
                 UploadedFile::fake()->image('memory.jpg'),
             ])
             ->call('saveEntry', [
@@ -288,17 +288,22 @@ class ChildJournalEntryTest extends TestCase
 
         $entry = ChildJournalEntry::firstOrFail();
 
-        $this->assertDatabaseHas('child_photos', [
-            'child_id' => $child->id,
-            'journal_entry_id' => $entry->id,
+        $this->assertDatabaseHas('child_journal_photos', [
+            'child_journal_entry_id' => $entry->id,
             'created_by' => $user->id,
         ]);
 
-        $photo = ChildPhoto::where('journal_entry_id', $entry->id)->firstOrFail();
+        $photo = ChildJournalPhoto::where(
+            'child_journal_entry_id',
+            $entry->id
+        )->firstOrFail();
 
         $this->assertTrue(
             Storage::disk('local')->exists($photo->path),
             'Файл фотографии должен существовать в хранилище.'
         );
+
+        // Фотография журнала не должна попадать в фотоисторию.
+        $this->assertDatabaseCount('child_photos', 0);
     }
 }

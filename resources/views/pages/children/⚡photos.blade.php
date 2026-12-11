@@ -379,7 +379,7 @@ new class extends Component
         <form wire:submit="uploadPhotos" class="space-y-4">
 
             <div
-                x-data="{ uploading: false, progress: 0 }"
+                x-data="{ uploading: false, progress: 0, isDragging: false }"
                 x-on:livewire-upload-start="uploading = true; progress = 0"
                 x-on:livewire-upload-progress="progress = $event.detail.progress"
                 x-on:livewire-upload-finish="progress = 100; setTimeout(() => uploading = false, 500)"
@@ -388,7 +388,20 @@ new class extends Component
 
                 <label
                     for="child-photos"
-                    :class="{ 'pointer-events-none opacity-60': uploading }"
+                    x-on:dragenter.prevent="if (!uploading) isDragging = true"
+                    x-on:dragover.prevent="if (!uploading) isDragging = true"
+                    x-on:dragleave.prevent="if (!$el.contains($event.relatedTarget)) isDragging = false"
+                    x-on:drop.prevent="
+                        isDragging = false;
+                        if (!uploading && $event.dataTransfer.files.length) {
+                            $refs.photoInput.files = $event.dataTransfer.files;
+                            $refs.photoInput.dispatchEvent(new Event('change', { bubbles: true }));
+                        }
+                    "
+                    :class="{
+                        'pointer-events-none opacity-60': uploading,
+                        'border-violet-500 bg-violet-100 ring-4 ring-violet-100': isDragging
+                    }"
                     class="flex min-h-36 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 p-6 text-center transition hover:border-violet-400 hover:bg-violet-50">
 
                     <div class="flex size-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-sm">
@@ -397,15 +410,16 @@ new class extends Component
 
                     <div class="space-y-1">
                         <p class="font-medium text-app-text">
-                            Нажмите, чтобы выбрать фотографии
+                            Перетащите фотографии сюда или нажмите, чтобы выбрать
                         </p>
 
                         <p class="text-sm text-app-text-muted">
-                            Можно выбрать несколько файлов одновременно
+                            Можно добавить до 10 фотографий за один раз
                         </p>
                     </div>
 
                     <input
+                        x-ref="photoInput"
                         id="child-photos"
                         type="file"
                         wire:model="photos"
