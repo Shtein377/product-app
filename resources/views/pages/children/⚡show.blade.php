@@ -261,29 +261,21 @@ new class extends Component
 
 
             {{-- Здоровье --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+
+            {{-- Здоровье --}}
+            <a
+                href="{{ route('children.health', $child) }}"
+                wire:navigate
+                class="app-card app-card-interactive group flex min-h-44 flex-col gap-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2">
 
                 <div class="flex items-start justify-between">
 
                     <div class="flex size-12 items-center justify-center rounded-2xl bg-coral-50 text-coral-700">
-
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            class="size-6"
-                            aria-hidden="true">
-                            <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
-                            <path d="M3 12h5l2-3 3 6 2-3h6" />
-                        </svg>
-
+                        <flux:icon.heart-pulse class="size-6" />
                     </div>
 
-                    <span class="rounded-full bg-app-surface-muted px-2.5 py-1 text-xs font-medium text-app-text-muted">
-                        В планах
+                    <span class="rounded-full bg-coral-50 px-2.5 py-1 text-xs font-medium text-coral-700">
+                        Открыть
                     </span>
 
                 </div>
@@ -294,11 +286,16 @@ new class extends Component
                     </h3>
 
                     <p class="text-sm text-app-text-muted">
-                        Медицинские сведения и важная информация о ребёнке.
+                        Медицинские сведения и повседневное наблюдение за здоровьем ребёнка.
+                    </p>
+
+                    <p class="pt-2 text-sm font-medium text-coral-700 transition group-hover:translate-x-1">
+                        Открыть раздел →
                     </p>
                 </div>
 
-            </div>
+            </a>
+
 
 
             {{-- Документы --}}

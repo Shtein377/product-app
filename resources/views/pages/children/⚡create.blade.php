@@ -176,11 +176,11 @@ new class extends Component
 
                 <flux:error name="rh_factor" />
             </flux:field>
-            <flux:field>
+            <!-- <flux:field>
                 <flux:label>Аллергии</flux:label>
                 <flux:textarea wire:model="allergies" rows="3" placeholder="Укажите известные аллергии, если они есть" />
                 <flux:error name="allergies" />
-            </flux:field>
+            </flux:field> -->
 
             <flux:field>
                 <flux:label>Дополнительные заметки</flux:label>

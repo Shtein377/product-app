@@ -45,6 +45,14 @@ Route::livewire('/children/{child}', 'pages::children.show')
     ->middleware('auth')
     ->name('children.show');
 
+Route::livewire('/children/{child}/health', 'pages::children.health')
+    ->middleware('auth')
+    ->name('children.health');
+
+Route::livewire('/children/{child}/health/sleep', 'pages::children.health.sleep')
+    ->middleware('auth')
+    ->name('children.health.sleep');
+
 Route::livewire('/children/{child}/growth', 'pages::children.growth')
     ->middleware('auth')
     ->name('children.growth');

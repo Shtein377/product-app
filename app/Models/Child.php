@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ChildJournalEntry;
+use App\Models\ChildFeedingEntry;
+use App\Models\ChildSleepEntry;
 
 
 #[Fillable([
@@ -61,5 +63,15 @@ class Child extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(ChildPhoto::class);
+    }
+
+    public function feedingEntries(): HasMany
+    {
+        return $this->hasMany(ChildFeedingEntry::class);
+    }
+
+    public function sleepEntries(): HasMany
+    {
+        return $this->hasMany(ChildSleepEntry::class);
     }
 }
