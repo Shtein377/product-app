@@ -7,10 +7,12 @@ use App\Models\Child;
 use App\Support\ChildAge;
 use App\Support\ChildSleepEntryTime;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
+
 
 new class extends Component
 {
@@ -19,6 +21,12 @@ new class extends Component
     public string $selectedDate = '';
 
     public bool $showEntryModal = false;
+
+    public bool $showDeleteModal = false;
+
+    public ?int $deletingEntryId = null;
+
+    public bool $isOngoing = false;
 
     public ?int $editingEntryId = null;
 
@@ -74,7 +82,8 @@ new class extends Component
                     ->whereNull('ended_at')
                     ->orWhere('ended_at', '>', $range['start']);
             })
-            ->orderBy('started_at')
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
             ->get();
     }
 
@@ -87,7 +96,7 @@ new class extends Component
         $nightMinutes = 0;
         $nightWakings = 0;
 
-        $now = CarbonImmutable::now($this->timezone);
+        // $now = CarbonImmutable::now($this->timezone);
 
         foreach ($entries as $entry) {
             if (!$entry->ended_at) {
@@ -150,6 +159,8 @@ new class extends Component
 
         $this->editingEntryId = null;
 
+        $this->isOngoing = false;
+
         $this->entryForm = [
             'type' => in_array($type, ['day', 'night'], true)
                 ? $type
@@ -186,6 +197,8 @@ new class extends Component
 
         $this->editingEntryId = $entry->id;
 
+        $this->isOngoing = $entry->ended_at === null;
+
         $this->entryForm = [
             'type' => $entry->type,
             'started_at' => $startedAt?->format('Y-m-d\TH:i') ?? '',
@@ -199,6 +212,7 @@ new class extends Component
         $this->showEntryModal = true;
     }
 
+
     public function saveEntry(
         SaveChildSleepEntry $saveAction,
         UpdateChildSleepEntry $updateAction,
@@ -209,38 +223,60 @@ new class extends Component
 
         $data = $this->entryForm;
 
+        $data['ended_at'] = $this->isOngoing
+            ? null
+            : ($data['ended_at'] ?: null);
+
         $data['night_wakings'] = $data['night_wakings'] === ''
             ? null
             : $data['night_wakings'];
 
-        if ($this->editingEntryId) {
-            $entry = $this->child->sleepEntries()
-                ->findOrFail($this->editingEntryId);
+        try {
+            if ($this->editingEntryId) {
+                $entry = $this->child->sleepEntries()
+                    ->findOrFail($this->editingEntryId);
 
-            $updateAction->execute(
-                $this->child,
-                $entry,
-                Auth::user(),
-                $data,
-            );
-        } else {
-            $saveAction->execute(
-                $this->child,
-                Auth::user(),
-                $data,
-            );
+                $updateAction->execute(
+                    $this->child,
+                    $entry,
+                    Auth::user(),
+                    $data,
+                );
+            } else {
+                $saveAction->execute(
+                    $this->child,
+                    Auth::user(),
+                    $data,
+                );
+            }
+        } catch (ValidationException $exception) {
+            foreach ($exception->errors() as $field => $messages) {
+                $errorKey = match ($field) {
+                    'started_at', 'ended_at', 'type',
+                    'night_wakings', 'notes' => 'entryForm.' . $field,
+                    default => 'entryForm.general',
+                };
+
+                foreach ($messages as $message) {
+                    $this->addError($errorKey, $message);
+                }
+            }
+
+            return;
         }
 
         $this->showEntryModal = false;
         $this->editingEntryId = null;
+        $this->isOngoing = false;
 
         unset($this->entries, $this->summary);
 
         session()->flash(
             'success',
-            'Запись сна сохранена.',
+            'Запись сна успешно сохранена.',
         );
     }
+
 
     public function deleteEntry(int $entryId): void
     {
@@ -269,11 +305,98 @@ new class extends Component
         $this->editingEntryId = null;
         $this->resetValidation();
     }
+
+    public function confirmDeleteEntry(int $entryId): void
+    {
+        abort_unless($this->canManage, 403);
+
+        $this->child->sleepEntries()->findOrFail($entryId);
+
+        $this->deletingEntryId = $entryId;
+        $this->showDeleteModal = true;
+    }
+
+    public function deleteConfirmedEntry(): void
+    {
+        abort_unless($this->canManage, 403);
+
+        if (!$this->deletingEntryId) {
+            return;
+        }
+
+        $entry = $this->child->sleepEntries()
+            ->findOrFail($this->deletingEntryId);
+
+        app(DeleteChildSleepEntry::class)->execute(
+            $this->child,
+            $entry,
+            Auth::user(),
+        );
+
+        $this->showDeleteModal = false;
+        $this->deletingEntryId = null;
+
+        unset($this->entries, $this->summary);
+
+        session()->flash(
+            'success',
+            'Запись сна удалена.',
+        );
+    }
+
+    public function closeDeleteModal(): void
+    {
+        $this->showDeleteModal = false;
+        $this->deletingEntryId = null;
+    }
 };
 ?>
 
 
 <div class="space-y-6">
+
+    @if (session()->has('success'))
+    <div
+        x-data="{ show: true }"
+        x-init="setTimeout(() => show = false, 4000)"
+        x-show="show"
+        x-transition:enter="transition ease-out duration-300"
+        x-transition:enter-start="opacity-0 translate-y-2"
+        x-transition:enter-end="opacity-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        class="fixed right-5 top-5 z-50 w-[calc(100%-2.5rem)] max-w-sm"
+        role="status"
+        x-cloak>
+
+        <div class="flex items-start gap-3 rounded-2xl border border-[#20BFA9]/30 bg-white p-4 shadow-lg">
+
+            <div class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#20BFA9]/10">
+                <flux:icon.check-circle class="size-5 text-[#20BFA9]" />
+            </div>
+
+            <div class="min-w-0 flex-1 pt-1">
+                <div class="text-sm font-semibold text-gray-900">
+                    Успешно
+                </div>
+
+                <div class="mt-1 text-sm text-gray-600">
+                    {{ session('success') }}
+                </div>
+            </div>
+
+            <button
+                type="button"
+                @click="show = false"
+                class="flex size-7 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+                aria-label="Закрыть уведомление">
+                ×
+            </button>
+
+        </div>
+    </div>
+    @endif
 
     {{-- Заголовок --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -315,7 +438,7 @@ new class extends Component
 
         <div class="text-center">
             <div class="font-semibold text-gray-900">
-                {{ CarbonImmutable::parse($selectedDate)->locale('ru')->translatedFormat('d F Y') }}
+                {{ CarbonImmutable::parse($selectedDate, $this->timezone)->locale('ru')->translatedFormat('d F Y') }}
             </div>
 
             @if ($selectedDate === now($this->timezone)->toDateString())
@@ -458,7 +581,7 @@ new class extends Component
                 </flux:button>
 
                 <flux:button
-                    wire:click="deleteEntry({{ $entry->id }})"
+                    wire:click="confirmDeleteEntry({{ $entry->id }})"
                     variant="ghost"
                     color="danger"
                     size="sm">
@@ -492,5 +615,171 @@ new class extends Component
         </div>
         @endforelse
     </div>
+
+    {{-- Модальное окно добавления и редактирования сна --}}
+    <flux:modal
+        wire:model="showEntryModal"
+        class="md:w-[480px]">
+        <form wire:submit="saveEntry" class="space-y-5">
+
+            <div>
+                <flux:heading size="lg">
+                    {{ $editingEntryId ? 'Редактирование сна' : 'Новая запись сна' }}
+                </flux:heading>
+
+                <flux:text class="mt-1">
+                    Укажите время отдыха ребёнка.
+                </flux:text>
+            </div>
+
+            @if ($errors->has('entryForm.general'))
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {{ $errors->first('entryForm.general') }}
+            </div>
+            @endif
+            {{-- Тип сна --}}
+            <flux:field>
+                <flux:label>Тип сна</flux:label>
+
+                <flux:select wire:model.live="entryForm.type">
+                    <flux:select.option value="day">
+                        Дневной сон
+                    </flux:select.option>
+
+                    <flux:select.option value="night">
+                        Ночной сон
+                    </flux:select.option>
+                </flux:select>
+
+                <flux:error name="entryForm.type" />
+            </flux:field>
+
+            {{-- Начало сна --}}
+            <flux:field>
+                <flux:label>Начало сна</flux:label>
+
+                <flux:input
+                    type="datetime-local"
+                    wire:model="entryForm.started_at" />
+
+                <flux:error name="entryForm.started_at" />
+            </flux:field>
+
+            {{-- Окончание сна --}}
+            <div class="space-y-3">
+
+                <flux:checkbox
+                    wire:model.live="isOngoing"
+                    label="Сон ещё продолжается" />
+
+                @if (!$isOngoing)
+                <flux:field>
+                    <flux:label>Окончание сна</flux:label>
+
+                    <flux:input
+                        type="datetime-local"
+                        wire:model="entryForm.ended_at" />
+
+                    <flux:error name="entryForm.ended_at" />
+                </flux:field>
+                @else
+                <div class="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-700">
+                    Запись сохранится без времени окончания. Позже её можно будет завершить.
+                </div>
+                @endif
+
+            </div>
+
+            {{-- Ночные пробуждения --}}
+            @if ($entryForm['type'] === 'night')
+            <flux:field>
+                <flux:label>Ночные пробуждения</flux:label>
+
+                <flux:input
+                    type="number"
+                    min="0"
+                    max="255"
+                    wire:model="entryForm.night_wakings"
+                    placeholder="Например, 2" />
+
+                <flux:error name="entryForm.night_wakings" />
+            </flux:field>
+            @endif
+
+            {{-- Заметки --}}
+            <flux:field>
+                <flux:label>Заметки</flux:label>
+
+                <flux:textarea
+                    wire:model="entryForm.notes"
+                    rows="3"
+                    placeholder="Например, заснул быстро, просыпался..." />
+
+                <flux:error name="entryForm.notes" />
+            </flux:field>
+
+            {{-- Кнопки --}}
+            <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    wire:click="closeEntryModal">
+                    Отмена
+                </flux:button>
+
+                <flux:button
+                    type="submit"
+                    variant="primary">
+                    {{ $editingEntryId ? 'Сохранить изменения' : 'Добавить запись' }}
+                </flux:button>
+
+            </div>
+
+        </form>
+    </flux:modal>
+
+
+    {{-- Подтверждение удаления записи сна --}}
+    <flux:modal
+        wire:model="showDeleteModal"
+        class="md:w-[400px]">
+
+        <div class="space-y-5">
+
+            <div>
+                <flux:heading size="lg">
+                    Удалить запись сна?
+                </flux:heading>
+
+                <flux:text class="mt-2">
+                    Запись будет удалена из истории сна ребёнка.
+                    Это действие нельзя отменить.
+                </flux:text>
+            </div>
+
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+
+                <flux:button
+                    type="button"
+                    variant="ghost"
+                    wire:click="closeDeleteModal">
+                    Отмена
+                </flux:button>
+
+                <flux:button
+                    type="button"
+                    variant="danger"
+                    wire:click="deleteConfirmedEntry"
+                    wire:loading.attr="disabled"
+                    wire:target="deleteConfirmedEntry">
+                    Удалить запись
+                </flux:button>
+
+            </div>
+
+        </div>
+
+    </flux:modal>
 
 </div>

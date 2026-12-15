@@ -48,6 +48,29 @@ class UpdateChildSleepEntry
             )
             : null;
 
+        $now = now('UTC');
+
+        if ($startedAt->isAfter($now)) {
+            throw ValidationException::withMessages([
+                'started_at' => 'Время начала сна не может быть в будущем.',
+            ]);
+        }
+
+        if ($endedAt !== null && $endedAt->isAfter($now)) {
+            throw ValidationException::withMessages([
+                'ended_at' => 'Время окончания сна не может быть в будущем.',
+            ]);
+        }
+
+        if (
+            $endedAt !== null
+            && $endedAt->isAfter($startedAt->addHours(24))
+        ) {
+            throw ValidationException::withMessages([
+                'ended_at' => 'Продолжительность одной записи сна не может превышать 24 часа.',
+            ]);
+        }
+
         if ($this->conflictChecker->hasConflict(
             $child->id,
             $startedAt->toDateTimeString(),

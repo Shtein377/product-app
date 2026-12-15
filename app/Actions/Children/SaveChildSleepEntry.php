@@ -47,6 +47,32 @@ class SaveChildSleepEntry
             )
             : null;
 
+        $now = now('UTC');
+
+        // Начало сна не может быть в будущем.
+        if ($startedAt->isAfter($now)) {
+            throw ValidationException::withMessages([
+                'started_at' => 'Время начала сна не может быть в будущем.',
+            ]);
+        }
+
+        // Окончание сна не может быть в будущем.
+        if ($endedAt !== null && $endedAt->isAfter($now)) {
+            throw ValidationException::withMessages([
+                'ended_at' => 'Время окончания сна не может быть в будущем.',
+            ]);
+        }
+
+        // Одна запись сна не может продолжаться больше 24 часов.
+        if (
+            $endedAt !== null
+            && $endedAt->isAfter($startedAt->addHours(24))
+        ) {
+            throw ValidationException::withMessages([
+                'ended_at' => 'Продолжительность одной записи сна не может превышать 24 часа.',
+            ]);
+        }
+
         // Проверяем пересечения уже после перевода в UTC.
         if ($this->conflictChecker->hasConflict(
             $child->id,

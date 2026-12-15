@@ -7,7 +7,6 @@ use App\Models\Child;
 use App\Models\ChildSleepEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -231,5 +230,118 @@ class UpdateChildSleepEntryTest extends TestCase
 
         $this->assertSame('Обновлённая запись', $updated->notes);
         $this->assertSame($entry->id, $updated->id);
+    }
+
+    public function test_updated_sleep_cannot_start_in_the_future(): void
+    {
+        [$child, $user] = $this->createChildWithUser();
+
+        $entry = $this->createSleepEntry($child, $user);
+
+        $futureStart = now('UTC')
+            ->addHour()
+            ->format('Y-m-d H:i');
+
+        try {
+            app(UpdateChildSleepEntry::class)->execute(
+                $child,
+                $entry,
+                $user,
+                [
+                    'type' => 'day',
+                    'started_at' => $futureStart,
+                    'ended_at' => null,
+                ],
+            );
+
+            $this->fail('Ожидалась ошибка для будущего начала сна.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                'started_at',
+                $exception->errors(),
+            );
+        }
+    }
+
+    public function test_updated_sleep_cannot_end_in_the_future(): void
+    {
+        [$child, $user] = $this->createChildWithUser();
+
+        $entry = $this->createSleepEntry($child, $user);
+
+        $startedAt = now('UTC')
+            ->subHour()
+            ->format('Y-m-d H:i');
+
+        $futureEnd = now('UTC')
+            ->addHour()
+            ->format('Y-m-d H:i');
+
+        try {
+            app(UpdateChildSleepEntry::class)->execute(
+                $child,
+                $entry,
+                $user,
+                [
+                    'type' => 'day',
+                    'started_at' => $startedAt,
+                    'ended_at' => $futureEnd,
+                ],
+            );
+
+            $this->fail('Ожидалась ошибка для будущего окончания сна.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                'ended_at',
+                $exception->errors(),
+            );
+        }
+    }
+
+    public function test_updated_sleep_duration_cannot_exceed_24_hours(): void
+    {
+        [$child, $user] = $this->createChildWithUser();
+
+        $entry = $this->createSleepEntry($child, $user);
+
+        try {
+            app(UpdateChildSleepEntry::class)->execute(
+                $child,
+                $entry,
+                $user,
+                [
+                    'type' => 'night',
+                    'started_at' => '2026-12-10 08:00',
+                    'ended_at' => '2026-12-11 09:00',
+                ],
+            );
+
+            $this->fail('Ожидалась ошибка для продолжительности больше 24 часов.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey(
+                'ended_at',
+                $exception->errors(),
+            );
+        }
+    }
+
+    public function test_updated_sleep_duration_of_exactly_24_hours_is_allowed(): void
+    {
+        [$child, $user] = $this->createChildWithUser();
+
+        $entry = $this->createSleepEntry($child, $user);
+
+        $updated = app(UpdateChildSleepEntry::class)->execute(
+            $child,
+            $entry,
+            $user,
+            [
+                'type' => 'night',
+                'started_at' => '2026-12-10 08:00',
+                'ended_at' => '2026-12-11 08:00',
+            ],
+        );
+
+        $this->assertSame(1440, $updated->duration_minutes);
     }
 }
