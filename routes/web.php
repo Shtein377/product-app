@@ -53,6 +53,14 @@ Route::livewire('/children/{child}/health/sleep', 'pages::children.health.sleep'
     ->middleware('auth')
     ->name('children.health.sleep');
 
+Route::livewire('/children/{child}/health/feeding', 'pages::children.health.feeding')
+    ->middleware('auth')
+    ->name('children.health.feeding');
+
+Route::livewire('/children/{child}/health/medical-records', 'pages::children.health.medical-records')
+    ->middleware('auth')
+    ->name('children.health.medical-records');
+
 Route::livewire('/children/{child}/growth', 'pages::children.growth')
     ->middleware('auth')
     ->name('children.growth');

@@ -4,8 +4,7 @@ use App\Models\Child;
 use App\Support\ChildAge;
 use Livewire\Component;
 
-new class extends Component
-{
+new class extends Component {
     public Child $child;
 
     public function mount(Child $child): void
@@ -37,9 +36,7 @@ new class extends Component
             </flux:text>
         </div>
 
-        <a
-            href="{{ route('children.show', $child) }}"
-            wire:navigate
+        <a href="{{ route('children.show', $child) }}" wire:navigate
             class="inline-flex items-center gap-2 self-start rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
             <flux:icon.arrow-left class="size-4" />
             К профилю
@@ -63,9 +60,7 @@ new class extends Component
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
             {{-- Сон --}}
-            <a
-                href="{{ route('children.health.sleep', $child) }}"
-                wire:navigate
+            <a href="{{ route('children.health.sleep', $child) }}" wire:navigate
                 class="app-card app-card-interactive flex min-h-44 flex-col gap-4">
                 <div class="flex size-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                     <flux:icon.plus class="size-6" />
@@ -90,7 +85,9 @@ new class extends Component
 
 
             {{-- Кормление --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+            <a href="{{ route('children.health.feeding', $child) }}" wire:navigate
+                class="app-card app-card-interactive flex min-h-44 flex-col gap-4">
+
                 <div class="flex size-11 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
                     <flux:icon.plus class="size-6" />
                 </div>
@@ -106,11 +103,11 @@ new class extends Component
                 </div>
 
                 <div class="mt-auto">
-                    <span class="text-sm text-gray-400">
-                        Готовим
+                    <span class="text-sm font-medium text-brand">
+                        Открыть
                     </span>
                 </div>
-            </div>
+            </a>
 
         </div>
 
@@ -133,7 +130,9 @@ new class extends Component
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 
             {{-- Медицинская история --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+            <a href="{{ route('children.health.medical-records', $child) }}" wire:navigate
+                class="app-card app-card-interactive flex min-h-44 flex-col gap-4">
+
                 <div class="flex size-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                     <flux:icon.plus class="size-6" />
                 </div>
@@ -149,11 +148,12 @@ new class extends Component
                 </div>
 
                 <div class="mt-auto">
-                    <span class="text-sm text-gray-400">
-                        В планах
+                    <span class="text-sm font-medium text-brand">
+                        Открыть
                     </span>
                 </div>
-            </div>
+
+            </a>
 
 
             {{-- Прививки --}}
@@ -261,9 +261,7 @@ new class extends Component
 
     {{-- Возврат к профилю --}}
     <div class="border-t border-gray-200 pt-5">
-        <a
-            href="{{ route('children.show', $child) }}"
-            wire:navigate
+        <a href="{{ route('children.show', $child) }}" wire:navigate
             class="inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-gray-900">
             <flux:icon.arrow-left class="size-4" />
             Вернуться к профилю ребёнка

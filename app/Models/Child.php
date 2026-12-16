@@ -74,4 +74,9 @@ class Child extends Model
     {
         return $this->hasMany(ChildSleepEntry::class);
     }
+
+    public function medicalRecords(): HasMany
+    {
+        return $this->hasMany(ChildMedicalRecord::class);
+    }
 }
