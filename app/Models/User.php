@@ -67,4 +67,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(ChildMedicalRecordAttachment::class, 'uploaded_by');
     }
+
+    public function createdVaccinations(): HasMany
+    {
+        return $this->hasMany(ChildVaccination::class, 'created_by');
+    }
+
+    public function uploadedVaccinationAttachments(): HasMany
+    {
+        return $this->hasMany(ChildVaccinationAttachment::class, 'uploaded_by');
+    }
 }

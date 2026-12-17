@@ -79,4 +79,9 @@ class Child extends Model
     {
         return $this->hasMany(ChildMedicalRecord::class);
     }
+
+    public function vaccinations(): HasMany
+    {
+        return $this->hasMany(ChildVaccination::class);
+    }
 }

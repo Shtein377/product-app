@@ -157,7 +157,8 @@ new class extends Component {
 
 
             {{-- Прививки --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
+            <a href="{{ route('children.health.vaccinations', $child) }}"
+                class="app-card app-card-interactive flex min-h-44 flex-col gap-4">
                 <div class="flex size-11 items-center justify-center rounded-xl bg-growth-50 text-growth-600">
                     <flux:icon.plus class="size-6" />
                 </div>
@@ -173,11 +174,11 @@ new class extends Component {
                 </div>
 
                 <div class="mt-auto">
-                    <span class="text-sm text-gray-400">
-                        В планах
+                    <span class="text-sm font-medium text-brand">
+                        Открыть
                     </span>
                 </div>
-            </div>
+            </a>
 
 
             {{-- Лекарства --}}
@@ -193,30 +194,6 @@ new class extends Component {
 
                     <flux:text class="text-sm">
                         Назначения врачей, принимаемые препараты и история приёма.
-                    </flux:text>
-                </div>
-
-                <div class="mt-auto">
-                    <span class="text-sm text-gray-400">
-                        В планах
-                    </span>
-                </div>
-            </div>
-
-
-            {{-- Особенности здоровья --}}
-            <div class="app-card flex min-h-44 flex-col gap-4">
-                <div class="flex size-11 items-center justify-center rounded-xl bg-coral-50 text-coral-600">
-                    <flux:icon.plus class="size-6" />
-                </div>
-
-                <div class="space-y-1">
-                    <flux:heading size="base">
-                        Особенности здоровья
-                    </flux:heading>
-
-                    <flux:text class="text-sm">
-                        Аллергии, хронические состояния и другие важные особенности.
                     </flux:text>
                 </div>
 

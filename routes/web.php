@@ -6,6 +6,7 @@ use App\Http\Controllers\ChildAvatarController;
 use App\Http\Controllers\ChildPhotoController;
 use App\Http\Controllers\ChildMedicalRecordAttachmentController;
 use App\Http\Controllers\ChildJournalPhotoController;
+use App\Http\Controllers\ChildVaccinationAttachmentController;
 
 // Route::get('/', function () {
 //     return view('welcome');
@@ -68,6 +69,17 @@ Route::get(
 )
     ->middleware('auth')
     ->name('children.health.medical-records.attachments.show');
+
+Route::livewire('/children/{child}/health/vaccinations', 'pages::children.health.vaccinations')
+    ->middleware('auth')
+    ->name('children.health.vaccinations');
+
+Route::get(
+    '/children/{child}/health/vaccinations/{vaccination}/attachments/{attachment}',
+    [ChildVaccinationAttachmentController::class, 'show']
+)
+    ->middleware('auth')
+    ->name('children.health.vaccinations.attachments.show');
 
 Route::livewire('/children/{child}/growth', 'pages::children.growth')
     ->middleware('auth')
