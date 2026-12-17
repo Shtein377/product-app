@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\ChildAvatarController;
 use App\Http\Controllers\ChildPhotoController;
+use App\Http\Controllers\ChildMedicalRecordAttachmentController;
 use App\Http\Controllers\ChildJournalPhotoController;
 
 // Route::get('/', function () {
@@ -60,6 +61,13 @@ Route::livewire('/children/{child}/health/feeding', 'pages::children.health.feed
 Route::livewire('/children/{child}/health/medical-records', 'pages::children.health.medical-records')
     ->middleware('auth')
     ->name('children.health.medical-records');
+
+Route::get(
+    '/children/{child}/health/medical-records/{record}/attachments/{attachment}',
+    [ChildMedicalRecordAttachmentController::class, 'show']
+)
+    ->middleware('auth')
+    ->name('children.health.medical-records.attachments.show');
 
 Route::livewire('/children/{child}/growth', 'pages::children.growth')
     ->middleware('auth')

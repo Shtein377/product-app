@@ -158,4 +158,25 @@ return [
     'uppercase'              => 'Значение поля :attribute должно быть в верхнем регистре.',
     'url'                    => 'Значение поля :attribute не является ссылкой или имеет некорректный формат.',
     'uuid'                   => 'Значение поля :attribute должно быть корректным UUID.',
+
+    'attributes' => [
+        'type' => 'тип записи',
+        'title' => '«Название записи»',
+        'occurred_at' => 'дата события',
+        'diagnosis' => 'диагноз или результат',
+        'specialist' => 'специалист',
+        'institution' => 'медицинское учреждение',
+        'notes' => 'дополнительные заметки',
+
+        'recordForm.type' => 'тип записи',
+        'recordForm.title' => '«Название записи»',
+        'recordForm.occurred_at' => 'дата события',
+        'recordForm.diagnosis' => 'диагноз или результат',
+        'recordForm.specialist' => 'специалист',
+        'recordForm.institution' => 'медицинское учреждение',
+        'recordForm.notes' => 'дополнительные заметки',
+
+        'attachments' => 'вложения',
+        'attachments.*' => 'файл',
+    ],
 ];
